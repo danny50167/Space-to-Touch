@@ -34,6 +34,7 @@
 | `docs/design-notes.md` | 핵심 설계 쟁점과 계산 (센서 각도, 모터 위치, 진동 표현 방식) |
 | `docs/wiring.md` | 배선도와 전원 설계 |
 | `docs/esp32.md` | ESP32 설치, 첫 업로드, 무선으로 데이터 받기 (맥북) |
+| `docs/experiments.md` | 실험 절차서: 실험마다 준비물, 배치, 순서, 파일 이름, 안전 수칙 |
 | `docs/parts.md` | 준비물 목록 (전자 부품, 기구 부품, 실험 도구) |
 | `docs/logbook-template.md` | 설계 일지 양식 |
 | `tools/데이터받기.command` | 맥북에서 두 번 클릭: ESP32 무선 데이터를 날짜별 CSV로 저장 |

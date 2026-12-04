@@ -13,7 +13,9 @@
  * 시리얼 명령 (115200 baud, 줄 끝: 새 줄)
  *   대기 상태:
  *     1~3 : 해당 모터를 1초 진동 (배선 확인용)
- *     + / - : 진동 세기(듀티) 조절
+ *     + / - : 진동 세기(듀티) 조절 (계속 진동 중이면 바로 바뀐다)
+ *     v   : 마지막으로 고른 모터(처음엔 1번)를 계속 진동 / 다시 v → 멈춤
+ *           phyphox 진동수 측정, 진동 격리 측정용 (docs/experiments.md)
  *     t   : 실험 시작 (모터마다 TRIALS_PER_MOTOR번, 무작위 순서)
  *   실험 중:
  *     1~3 : 참가자의 답 입력 (실험자가 대신 입력)
@@ -39,6 +41,9 @@ const uint8_t NUM_TRIALS = NUM_MOTORS * TRIALS_PER_MOTOR;
 const uint16_t STIMULUS_MS = 400;
 
 uint8_t duty = 150;  // 0~255. 모듈의 모터가 3V 정격이면 5V 전원에서 약 150 이하 권장 (보드가 달라도 같다)
+
+uint8_t lastMotor = 0;      // 1~3으로 마지막에 고른 모터 (v 명령이 쓴다)
+bool continuous = false;    // v 명령으로 계속 진동 중인지
 
 uint8_t order[NUM_TRIALS];
 uint8_t answers[NUM_TRIALS];
@@ -126,6 +131,13 @@ void runTest() {
   printResults();
 }
 
+void stopContinuous() {
+  if (!continuous) return;
+  continuous = false;
+  analogWrite(MOTOR_PINS[lastMotor], 0);
+  Serial.println(F("# 진동 멈춤"));
+}
+
 void setup() {
   Serial.begin(115200);
   for (uint8_t i = 0; i < NUM_MOTORS; i++) {
@@ -135,7 +147,7 @@ void setup() {
 #if !defined(ARDUINO_ARCH_ESP32)
   randomSeed(analogRead(A0));  // 연결하지 않은 핀의 잡음으로 매번 다른 순서
 #endif                         // ESP32는 하드웨어 난수 발생기를 쓰므로 필요 없다
-  Serial.println(F("# 1~3: 모터 확인, +/-: 세기, t: 실험 시작"));
+  Serial.println(F("# 1~3: 모터 확인, +/-: 세기, v: 계속 진동, t: 실험 시작"));
 }
 
 void loop() {
@@ -143,12 +155,27 @@ void loop() {
   char c = Serial.read();
 
   if (c >= '1' && c < '1' + NUM_MOTORS) {
-    vibrate(c - '1', 1000);
+    stopContinuous();
+    lastMotor = c - '1';
+    vibrate(lastMotor, 1000);
   } else if (c == '+' || c == '-') {
     duty = (c == '+') ? min(255, duty + 15) : max(0, duty - 15);
+    if (continuous) analogWrite(MOTOR_PINS[lastMotor], duty);
     Serial.print(F("# 듀티: "));
     Serial.println(duty);
+  } else if (c == 'v') {
+    if (continuous) {
+      stopContinuous();
+    } else {
+      continuous = true;
+      analogWrite(MOTOR_PINS[lastMotor], duty);
+      Serial.print(F("# 계속 진동: 모터 "));
+      Serial.print(lastMotor + 1);
+      Serial.print(F(", 듀티 "));
+      Serial.println(duty);
+    }
   } else if (c == 't') {
+    stopContinuous();
     runTest();
   }
 }
