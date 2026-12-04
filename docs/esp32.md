@@ -90,9 +90,25 @@
 
 ### 실험이 끝나면
 1. 원래 Wi-Fi로 돌아간다.
-2. Google 드라이브 `Space-to-Touch 데이터` 폴더에 그날 날짜 폴더를 통째로 올린다. **원본 CSV는 고치지 않는다.** `#` 줄도 지우지 않는다 (실험 이름, 시각, 모드 변경이 남아 있다).
-3. 분석은 실험별 Google 시트에서 한다. `원본` 탭에 CSV를 가져오면 `정리` 탭이 `#` 줄과 -1(감지 없음)을 빼 준다. 가져오는 법은 각 시트의 첫 탭에 적어 둔다.
-   - 교과 탐구(⭐) 실험의 핵심 계산(평균변화율, TTC, 진동수, 정확도)은 학생이 직접 수식을 쓴다.
+2. Google 드라이브 [Space-to-Touch 데이터](https://drive.google.com/drive/folders/1RzpUMH4tn4oBpupZifj63Fkh7wapM1Of)의 `원본 CSV` 폴더에 그날 날짜 폴더를 통째로 올린다. **원본 CSV는 고치지 않는다.** `#` 줄도 지우지 않는다 (실험 이름, 시각, 모드 변경이 남아 있다).
+3. 분석은 실험별 Google 시트에서 한다. 시트에서 **파일 → 가져오기 → '새 시트 삽입'** 으로 CSV를 가져오고, 새로 생긴 탭 이름을 `정리` 탭 B2에 쓰면 `#` 줄과 -1(감지 없음)을 뺀 값, 통계, 그래프가 나온다. 자세한 방법은 각 시트의 `안내` 탭에 있다.
+   - 칸 색: 노란 칸은 직접 쓰는 칸, 파란 머리글 아래는 자동 계산, **초록 칸은 학생이 직접 수식을 쓰는 칸**이다.
+   - 교과 탐구(⭐) 실험의 핵심 계산(평균변화율, TTC, 진동수, 정확도)은 학생이 직접 수식을 쓴다. 그래서 초록 칸은 비워 두었다.
+
+### 분석 시트 (12/4 만듦, 모두 `Space-to-Touch 데이터` 폴더 안)
+| 단계 | 시트 | 데이터 | 넣는 법 |
+|---|---|---|---|
+| 2 | [2단계 센서 1개 오차](https://docs.google.com/spreadsheets/d/1YlmtWuUGpO2pgjX_7TOi0N9hneLWkM4dg2qYPYMcCGM/edit) | `01`의 `STATS` 줄 | 붙여넣기 |
+| 3 | [3단계 센서 3개 (평행 배치, 측정 방식)](https://docs.google.com/spreadsheets/d/1PLZkF-rfO4dlao22Y7U8CdUfFaWZz7d2MVXyjGfVmqs/edit) | `02` CSV | 가져오기 |
+| 3 ⭐ | [3단계 ⭐ 미적분 접근 실험](https://docs.google.com/spreadsheets/d/1nKx9r8SI3HtxFHwiWBe2EJtR-q-4ZmP4rgUQRBXwaQU/edit) | `02` CSV | 가져오기 |
+| 4·5 ⭐ | [4·5단계 ⭐ 물리 진동](https://docs.google.com/spreadsheets/d/1xCt4OzIOGKI7pKRgXEISp4-HmaZMXjG3S9gjPDLV9as/edit) | phyphox 측정값 | 안내 탭 참고 |
+| 4 ⭐ | [4단계 ⭐ 생명 위치 인식·두 점 역치](https://docs.google.com/spreadsheets/d/1I80i1k2hrZKtGl9Wjltyvb5YhjV2fYJPiz7qM50ESIU/edit) | `03`의 `trial,actual,answer` 표, 컴퍼스 기록 | 붙여넣기·직접 |
+| 6 | [6단계 통합 (필터 전후)](https://docs.google.com/spreadsheets/d/1X6zgCkU1fXG5xy_GDNAfgSA8TcaIpYGpcVmhVHY1SOg/edit) | `04` CSV | 가져오기 |
+| 7 | [7단계 고개 각도 (MPU-6050)](https://docs.google.com/spreadsheets/d/1WFm87KRbo1dFf7TC5lvoWocvKhsXiS7kDs2k20-JGoE/edit) | `05` CSV | 가져오기 |
+| 8·9 | [8·9단계 사용자 실험](https://docs.google.com/spreadsheets/d/15uFclE-jW4tN8YEjdOk0jL1RvvJG4jBCQA00c61LFe0/edit) | 장애물 코스 기록 | 직접 |
+
+- 시트를 고칠 때는 템플릿을 망가뜨리지 않게 `정리` 탭의 파란 칸 수식은 건드리지 않는다. 같은 실험을 여러 번 하면 가져온 탭만 늘어나고, B2의 탭 이름만 바꿔 가며 본다.
+- 시트 공유는 선생님이 폴더 단위로 학생에게 한다 (편집 권한).
 
 ### 예비: 터미널에서 직접 받기
 `데이터받기.command`가 안 될 때만 쓴다.
