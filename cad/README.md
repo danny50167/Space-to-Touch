@@ -26,4 +26,4 @@
 - 값을 바꾸려면 `make_reference.py` 위쪽 숫자를 고치고 다시 실행한다 (CadQuery 필요).
 
 ## 학생이 설계하는 부품
-센서 홀더, 쐐기 블록, 센서 바는 학생이 Fusion 360에서 직접 설계한다 (`docs/design-notes.md` 4장). 설계 파일(.f3d)과 출력용 STL도 이 폴더에 버전별로 저장한다 (예: `holder_v1.f3d`).
+각도 홀더(쐐기 + 센서 받침), 센서 바는 학생이 Fusion 360에서 직접 설계한다 (`docs/design-notes.md` 4-8에 출발 치수). 설계 파일(.f3d)과 출력용 STL도 이 폴더에 버전별로 저장한다 (예: `holder_v1.f3d`).
