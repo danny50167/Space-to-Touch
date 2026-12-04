@@ -29,7 +29,7 @@
 | [NT- DIY 열수축튜브 328세트](https://www.devicemart.co.kr/goods/view?no=1320936) | 1 | 4,290 | 전선 연결부 보호 |
 | [[GA6] 50 × 80 사각 만능 기판 (양면)](https://www.devicemart.co.kr/goods/view?no=24860) | 1 | 3,850 | 머리 유닛 배선판 |
 | [핀헤더소켓 Single 1×40 Straight](https://www.devicemart.co.kr/goods/view?no=3585) | 2 | 583 | 만능기판에 멀티플렉서를 끼울 소켓 |
-| 스텐 둥근머리 샘스볼트 [M3x10](https://www.devicemart.co.kr/goods/view?no=10911633) | 10 | 44 | 진동 모듈 3개 × 2 + GY-521 × 2 + 여분. 십자 머리, 와셔 2장이 붙어 있다 |
+| 스텐 둥근머리 샘스볼트 [M3x10](https://www.devicemart.co.kr/goods/view?no=10911633) | 10 | 44 | GY-521 × 2 + 여분. 십자 머리, 와셔 2장이 붙어 있다. 진동 모듈은 12/4 설계에서 폼 양면테이프로 붙여 볼트를 쓰지 않는다 (`design-notes.md` 4-9) |
 | 스텐 둥근머리 샘스볼트 [M3x16](https://www.devicemart.co.kr/goods/view?no=10911636) · [M3x20](https://www.devicemart.co.kr/goods/view?no=10911637) · [M3x25](https://www.devicemart.co.kr/goods/view?no=10911638) | 각 5 | 55 / 55 / 66 | 바깥 각도 홀더 고정. 12/4 설계로 홀더 두께를 같게 해서 **M3×16만 쓴다** (`design-notes.md` 4-8). 20·25 mm는 예비 |
 | [너트 (니켈) M3](https://www.devicemart.co.kr/goods/view?no=34324) | 25 | 11 | M3 볼트용 |
 | 스텐 유두머리 렌치볼트 [M2x8](https://www.devicemart.co.kr/goods/view?no=10915158) · [M2x10](https://www.devicemart.co.kr/goods/view?no=10915159) · [M2x12](https://www.devicemart.co.kr/goods/view?no=10915160) | 각 10 | 55 | 센서 고정. 홀더 두께가 정해지기 전이라 길이 3가지 |
@@ -155,7 +155,7 @@
 | 고프로 호환 헤드 스트랩 (탑 스트랩, 실리콘 미끄럼 방지, 3발 마운트) | 1 | 기구 설계 | 헤드 마운트를 고정한다. 이마 쪽 마운트를 세로 각도 힌지로 쓴다. [쿠팡](https://www.coupang.com/vp/products/1800447723?itemId=3063437232&vendorItemId=71051392279) |
 | 디지털 캘리퍼스 150 mm | 1 | 기구 설계 | 스트랩 마운트, 모듈·센서 구멍, 기판 두께 실측 (없어서 산다) |
 | 고무 밴드(웨빙, 폭 3~5 cm) + 벨크로 | 1 m | 기구 설계 | 진동 밴드 |
-| 집에 있는 부드러운 재료 (주방 스펀지, 포장용 폼, 마우스패드, 폼 양면테이프) | 조금 | 진동 모터 | 모터 진동 격리와 ⭐물리 실험(있음/없음 비교). 사지 않는다 (11/12). 재료를 2~3가지로 바꿔 비교해도 된다 |
+| 집에 있는 부드러운 재료 (주방 스펀지, 포장용 폼, 마우스패드, 폼 양면테이프) | 조금 | 진동 모터 | 모터 진동 격리와 ⭐물리 실험(있음/없음 비교). 사지 않는다 (11/12). 12/4 설계는 **폼 양면테이프**(모듈–홀더)와 **얇은 양면테이프**(비교용)를 쓴다. 폼 테이프가 없으면 얇은 스펀지·마우스패드 조각을 양면테이프로 붙인다 |
 | 글루건 | 1 | 센서 1개 | 임시 고정 |
 
 ## 3. 실험 도구
