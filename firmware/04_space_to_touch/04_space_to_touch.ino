@@ -6,8 +6,16 @@
  *   왼쪽  가운데  오른쪽
  *    0      1      2
  *
- * 시리얼 명령 (115200 baud, ESP32는 무선으로도 받는다: docs/esp32.md)
- *   d : 디버그 출력 켜기/끄기 (거리,단계)
+ * 출력 (115200 baud, ESP32는 무선으로도 나간다: docs/esp32.md)
+ *   CSV 한 줄 (측정 한 번마다, 약 20줄/초):
+ *     시간(ms),원래0,원래1,원래2,필터0,필터1,필터2,단계0,단계1,단계2
+ *     원래 = 센서가 준 값, 필터 = 중앙값 필터를 거친 값 (-1 = 감지 없음)
+ *     단계 = 0 없음 / 1 먼 경고 / 2 가까운 경고 / 3 연속 진동 (히스테리시스 포함)
+ *   10초마다: # 열 이름 (어느 때 받기 시작해도 파일에 남도록)
+ *   → 한 번 측정한 데이터로 필터 전과 후를 같이 비교할 수 있다 (원래값으로 단계를 다시 계산).
+ *
+ * 시리얼 명령
+ *   d : CSV 출력 켜기/끄기 (처음에는 켜져 있다)
  *
  * 조정할 값은 아래 "설정" 부분에 모여 있다. 바꿀 때마다 이유를 일지에 남길 것.
  */
@@ -45,13 +53,15 @@ const uint8_t MOTOR_PINS[NUM_ZONES] = {3, 5, 6};
 const uint16_t NO_TARGET = 0xFFFF;  // 감지 없음 = 무한히 멀다고 취급
 
 VL53L1X sensors[NUM_ZONES];
+uint16_t raw[NUM_ZONES];            // 센서가 준 값 (필터 전)
 uint16_t history[NUM_ZONES][3];     // 중앙값 필터용 최근 3개 값
 uint8_t historyIdx[NUM_ZONES];
 uint16_t filtered[NUM_ZONES];
 uint8_t level[NUM_ZONES];
 uint32_t patternStart[NUM_ZONES];
 uint32_t lastUpdate[NUM_ZONES];
-bool debug = false;
+bool logging = true;
+uint8_t fresh = 0;                  // 이번 줄을 쓴 뒤 새 값이 들어온 센서 (비트 표시)
 
 bool selectChannel(uint8_t ch) {
   Wire.beginTransmission(MUX_ADDR);
@@ -104,6 +114,8 @@ void readSensors(uint32_t now) {
     uint16_t mm = sensors[i].read(false);
     if (sensors[i].ranging_data.range_status != VL53L1X::RangeValid) mm = NO_TARGET;
 
+    raw[i] = mm;
+    fresh |= 1 << i;
     history[i][historyIdx[i]] = mm;
     historyIdx[i] = (historyIdx[i] + 1) % 3;
     filtered[i] = median3(history[i][0], history[i][1], history[i][2]);
@@ -142,18 +154,37 @@ void driveMotors(uint32_t now) {
   }
 }
 
-void printDebug(uint32_t now) {
-  static uint32_t lastPrint = 0;
-  if (!debug || now - lastPrint < 200) return;
-  lastPrint = now;
+void printMm(uint16_t mm) {
+  Log.print(',');
+  if (mm == NO_TARGET) Log.print(-1);
+  else Log.print(mm);
+}
+
+// 세 센서가 모두 새 값을 낸 뒤 한 줄을 쓴다 (센서 하나가 멈춰도 100 ms마다는 쓴다)
+void printLog(uint32_t now) {
+  static uint32_t lastLine = 0;
+  static uint32_t lastHeader = 0;
+  static bool headerDone = false;
+  const uint8_t ALL = (1 << NUM_ZONES) - 1;
+  if (!logging) return;
+  if (fresh != ALL && now - lastLine < 100) return;
+  if (fresh == 0) return;
+
+  if (!headerDone || now - lastHeader >= 10000) {
+    Log.println(F("# 열: 시간(ms),원래0,원래1,원래2,필터0,필터1,필터2,단계0,단계1,단계2 (-1 = 감지 없음)"));
+    lastHeader = now;
+    headerDone = true;
+  }
+  Log.print(now);
+  for (uint8_t i = 0; i < NUM_ZONES; i++) printMm(raw[i]);
+  for (uint8_t i = 0; i < NUM_ZONES; i++) printMm(filtered[i]);
   for (uint8_t i = 0; i < NUM_ZONES; i++) {
-    if (i) Log.print(',');
-    if (filtered[i] == NO_TARGET) Log.print('-');
-    else Log.print(filtered[i]);
-    Log.print(':');
+    Log.print(',');
     Log.print(level[i]);
   }
   Log.println();
+  lastLine = now;
+  fresh = 0;
 }
 
 void setup() {
@@ -181,6 +212,7 @@ void setup() {
     sensors[i].startContinuous(TIMING_BUDGET_US / 1000);
 
     for (uint8_t k = 0; k < 3; k++) history[i][k] = NO_TARGET;
+    raw[i] = NO_TARGET;
     filtered[i] = NO_TARGET;
   }
 
@@ -196,7 +228,10 @@ void setup() {
 }
 
 void loop() {
-  if (Log.available() && Log.read() == 'd') debug = !debug;
+  if (Log.available() && Log.read() == 'd') {
+    logging = !logging;
+    Log.println(logging ? F("# CSV 출력 켬") : F("# CSV 출력 끔"));
+  }
 
   uint32_t now = millis();
   readSensors(now);
@@ -204,5 +239,5 @@ void loop() {
   if (anySensorStale(now)) driveErrorPattern(now);
   else driveMotors(now);
 
-  printDebug(now);
+  printLog(now);
 }

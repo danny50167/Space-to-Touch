@@ -36,6 +36,7 @@
 | `docs/esp32.md` | ESP32 설치, 첫 업로드, 무선으로 데이터 받기 (맥북) |
 | `docs/parts.md` | 준비물 목록 (전자 부품, 기구 부품, 실험 도구) |
 | `docs/logbook-template.md` | 설계 일지 양식 |
+| `tools/데이터받기.command` | 맥북에서 두 번 클릭: ESP32 무선 데이터를 날짜별 CSV로 저장 |
 | `firmware/00_i2c_scan` | 부품 확인: I2C 장치 검사, 진짜 VL53L1X인지 확인, 멀티플렉서 채널별 검사 |
 | `firmware/01_single_sensor_test` | 센서 1개: 거리 모드 비교, 정확도 측정 |
 | `firmware/02_three_sensors_mux` | 센서 3개 + 멀티플렉서: 순차/연속 측정 비교, 갱신 속도 측정 |
