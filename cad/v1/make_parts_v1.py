@@ -242,6 +242,11 @@ def sensor_bar():
 
 
 # ═══════════════ 진동 모듈 홀더 ═══════════════
+def gopro_test():
+    """고프로 손가락 시험 조각: 바 뒤 가운데(폭 20, 두께 3)와 손가락만 잘라 낸다. 스트랩에 끼워 보는 용도."""
+    return sensor_bar().intersect(box(-10, 10, -BAR_T - GP_AXIS_BACK - GP_R - 1, -3, 0, BAR_H))
+
+
 def vib_holder():
     """z = 0 이 벽 끝(피부 쪽). 출력도 이 방향(벽 끝을 바닥에)."""
     ix, iy = MOD_W + 2 * POCKET_CLR_V, MOD_L + 2 * POCKET_CLR_V
@@ -354,6 +359,7 @@ def main():
     bar = sensor_bar()
     cq.exporters.export(bar, str(OUT / "sensor_bar_v1.step"))
     export_print_stl(bar, "sensor_bar_v1")                       # 아래 끝을 바닥에
+    export_print_stl(gopro_test(), "gopro_test_v1")              # 바와 같은 방향
     for phi in ANGLES:
         for side, nm in ((-1, "L"), (1, "R")):
             h = angle_holder(phi, side)
