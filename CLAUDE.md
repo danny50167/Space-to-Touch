@@ -20,7 +20,7 @@
 - **실측 기다리는 중:** 12/16에 재서 알려 주기로 했다 (roadmap 12/16 줄) — 진동 모듈 모터 높이(기판 윗면 → 모터 꼭대기), 고무 밴드 폭·두께. 같이 재면 좋은 것: VL53L1X 기판 두께·칩 위치, GY-521 구멍 위치, TCA9548A 크기, 헤드 스트랩 뒤쪽 폭·두께, 확장보드 구멍 위치·뒷면 납땜 높이 (`cad/README.md` 표). 값은 기구·CAD 채팅이 `design-notes.md` 4-9와 `cad/v1/make_parts_v1.py`(`MOTOR_H`, `BAND_W`, `BAND_T`)에 반영한다 (로드맵 5단계).
 - **3D 출력 v1 초안:** Claude가 만들었다 (12/4). `cad/v1/` 센서 바·각도 홀더·진동 홀더, 검사 문제 0개. 뒤판은 실측 후. 생기부에는 "초안을 받아 실측·시험 출력으로 고쳤다"처럼 **사실대로** 쓴다.
 - **데이터:** 원본 CSV는 드라이브 [Space-to-Touch 데이터](https://drive.google.com/drive/folders/1RzpUMH4tn4oBpupZifj63Fkh7wapM1Of)`/원본 CSV/날짜/`, 분석은 실험별 Google 시트 8개 (`docs/esp32.md` 3장). 실험 절차는 `docs/experiments.md`.
-- 시험 전(~12/15)에 할 것: (가능하면) 시험 출력, 생명 실험 참가자 섭외. 맥북 설치는 끝났다 (12/6).
+- 시험 전(~12/15)에 할 것: (가능하면) 시험 출력 1·2차 (`cad/v1/PRINTING.md`, 학교 프린터는 신도리코 3DWOX), 생명 실험 참가자 섭외 (`docs/participant-guide.md`). 맥북 설치는 끝났다 (12/6).
 
 ## 핵심 원칙
 - 설계값은 **출발점**일 뿐이다. 최종값은 학생이 실험으로 정하고 이유를 설계 일지에 남긴다.
@@ -68,7 +68,8 @@
 | `docs/wiring.md` | I2C, 진동 모듈 배선, 전원 |
 | `docs/esp32.md` | ESP32 설치·업로드, 무선 기록 받기, 분석 시트 링크 (3장) |
 | `docs/experiments.md` | 실험 절차서 (준비물·순서·파일 이름·순서표·안전 수칙) |
-| `docs/logbook-template.md` | 설계 일지 양식 (일지는 `docs/log/YYYY-MM-DD.md`) |
+| `docs/participant-guide.md` | 생명 실험 참가자 안내문·동의서 |
+| `docs/logbook-template.md` | 설계 일지 양식 (일지는 `docs/log/YYYY-MM-DD.md`, 10/11~12/4 초안 있음) |
 | `cad/reference/`, `cad/v1/` | 부품 참고 모델 / 출력 부품 v1 초안·생성·검사 스크립트 |
 | `tools/데이터받기.command` | 맥북용 무선 데이터 저장 (두 번 클릭) |
 | `firmware/00_i2c_scan` ~ `05_imu_tilt` | 부품 확인 → 센서 1개 → 센서 3개 → 진동 위치 실험 → 통합 → 고개 각도 |
