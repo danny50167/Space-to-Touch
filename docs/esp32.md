@@ -43,7 +43,10 @@
 
 **Arduino IDE 안에서 설치하기**
 1. Arduino IDE 2를 설치한다.
-2. 왼쪽 **보드 매니저**에서 `esp32`를 검색해 **esp32 by Espressif Systems**를 설치한다.
+2. 왼쪽 **보드 매니저**(위에서 두 번째, 보드 모양 아이콘. 또는 도구 → 보드 → 보드 매니저)에서 `esp32`를 검색해 **esp32 by Espressif Systems**를 설치한다.
+   - 세 번째 아이콘(책 모양)은 **라이브러리 매니저**다. 거기서 `esp32`를 검색하면 `Arduino_ESP32_OTA` 같은 라이브러리가 나오는데, 설치하지 않는다 (12/15 맥북 설치 때 헷갈렸다).
+   - "Arduino ESP32 Boards (by Arduino)"는 다른 보드용이다. **Espressif** 것을 고른다.
+   - 맥북이 Apple 칩(M1~M4)이면 Arduino IDE는 **macOS Apple Silicon**용을 받는다. 학생 맥북은 M4 맥북 에어다.
    - 목록에 없으면 Arduino IDE → 설정 → "추가 보드 관리자 URL"에 아래 주소를 넣고 다시 검색한다.
      `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
 3. **라이브러리 매니저**에서 `VL53L1X` (by Pololu)를 설치한다.
