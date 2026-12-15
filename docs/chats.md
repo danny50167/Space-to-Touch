@@ -48,6 +48,7 @@
 - 두 가지 보기: **작업 순서대로**(단계별) / **분야별**(부품·센서·진동 모터·기구·통합·교과 탐구·보고서). 날짜와 기한은 표시하지 않는다.
 - 내용은 Artifact DB에 있다: `stages`(작업 순서 단계), `areas`(분야), `tasks`(할 일: `stage`, `area`, `subject`, `done`, `doneAt`), `decisions`(실험으로 정할 것), `meta/project`(교과 질문).
 - 사용자가 진행판에서 체크한다. 그래서 체크 상태는 **진행판 DB가 기준**이다. 메인은 시작할 때 DB의 `tasks`를 읽어 roadmap에 옮긴다.
+- **iPhone 위젯** (12/15, 선생님 휴대폰): https://claude.ai/artifact/AZng48Woqb59K7s7KebdWn (slug `4d76321e-869b-4dbd-8f63-5aca2a454e2f`). 진행률·단계별(`stages`)·다음 할 일 3개(`next`)·기다리는 것(`wait`)을 보여 준다. 진행판 DB를 직접 읽지 못하므로, 메인은 동기화할 때마다 위젯의 `data.json`만 새로 올린다 (iphone-widget-builder 스킬의 "chat" 갱신 방법: data.json만 고쳐 check.mjs → publish_files로 그 파일 하나).
 - 반대로 roadmap 항목이 바뀌거나 결정이 나면(`decisions`의 `status: "decided"`, `result`) DB도 같이 고친다. 할 일 문장은 roadmap과 DB가 같게 유지한다.
 
 ## 새 채팅 첫 메시지 (복사해서 쓴다)
