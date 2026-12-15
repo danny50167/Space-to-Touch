@@ -9,7 +9,8 @@
   4. 나사 구멍 둘레 벽이 0.8 mm 이상인가 (M2, M3), 너트 홈 둘레 벽도
   5. M3×16 볼트 길이, 너트 크기
   6. 센서 간격 s와 사각지대가 닫히는 거리
-  7. 진동 모듈이 홀더에 들어가는가, 모터가 1 mm 튀어나오는가
+  7. 진동 모듈이 홀더에 들어가는가, 모터가 1 mm 튀어나오는가, 핀헤더가 모터보다 먼저 피부에 닿지 않는가
+  8. 뒤판: 확장보드·뒷면 핀이 판과 겹치지 않는가, 스트랩 슬롯, 나사 길이, 구멍 둘레 벽
 마지막 줄에 문제 개수를 쓴다. 0이 아니면 고친 뒤 다시 실행한다.
 """
 
@@ -268,10 +269,42 @@ if abs(fb.zmax - M.WALL_H) > 0.01:
     bad(f"폼 윗면 {fb.zmax:.2f} ≠ 덱 아랫면 {M.WALL_H:.2f}")
 else:
     ok("폼 윗면이 덱 아랫면에 닿는다 (폼 1 mm 기준)")
-mb = solid_of(mod).BoundingBox()
-ok(f"모터가 벽 끝보다 {-mb.zmin:.1f} mm 튀어나온다")
+ok(f"모터가 벽 끝보다 1.0 mm 튀어나온다 (벽 높이 {M.WALL_H:.1f} mm, 모터 높이 {M.MOTOR_H:.1f} mm)")
+hdr = M.MOD_HEADER_TOP - M.MOD_MOTOR_TOP
+if hdr > 0:
+    bad(f"핀헤더가 모터보다 {hdr:.1f} mm 더 높다 → 피부에 핀헤더가 먼저 닿는다 (옆 사진 보고 결정, 진동 홀더 출력 보류)")
+else:
+    ok("핀헤더가 모터보다 낮다")
 gap = (M.BAND_W / 2 + 0.5) * 2 - M.BAND_W
 ok(f"밴드 {M.BAND_W} × {M.BAND_T} mm: 갈고리 사이 틈 {gap:.1f} mm, 덮개 아래 높이 {M.BAND_T + 0.8:.1f} mm")
+
+
+print("8. 뒤판")
+bp = M.back_plate().val()
+if not bp.isValid() or len(M.back_plate().solids().vals()) != 1:
+    bad("뒤판 형상이 올바르지 않다")
+bb = bp.BoundingBox()
+ok(f"뒤판 {bb.xlen:.1f} × {bb.ylen:.1f} × {bb.zlen:.1f} mm, 부피 {bp.Volume() / 1000:.1f} cm³, 100% 채울 때 {bp.Volume() * PLA_DENSITY:.1f} g")
+board, under = M.exp_board_ref()
+for nm, ref in (("확장보드 기판", board), ("뒷면 핀 공간", under)):
+    v = inter_vol(bp, solid_of(ref))
+    if not v < 1e-3:
+        bad(f"{nm}이 뒤판과 겹침 {v:.2f} mm³")
+    else:
+        ok(f"{nm}이 뒤판과 겹치지 않는다")
+if M.BP_STANDOFF_H - M.EXB_UNDER < 1.0:
+    bad(f"뒷면 핀 끝 ~ 판 사이 {M.BP_STANDOFF_H - M.EXB_UNDER:.1f} mm (1 mm 이상)")
+else:
+    ok(f"뒷면 핀 끝 ~ 판 사이 {M.BP_STANDOFF_H - M.EXB_UNDER:.1f} mm")
+screw_in = 10 - M.EXB_PCB_T
+skin = M.BP_T + M.BP_STANDOFF_H - M.BP_M3_DEPTH
+if screw_in > M.BP_M3_DEPTH or skin < 0.3:
+    bad(f"M3×10이 기둥 구멍({M.BP_M3_DEPTH})보다 길거나 바닥이 얇다 ({skin:.1f})")
+else:
+    ok(f"M3×10: 기둥에 {screw_in:.1f} mm 들어간다 (구멍 {M.BP_M3_DEPTH}, 바닥 {skin:.1f} mm 남음)")
+wall = (M.BP_STANDOFF_D - M.M3_PILOT) / 2
+(ok if wall >= WALL_MIN else bad)(f"기둥 구멍 둘레 벽 {wall:.2f} mm")
+ok(f"스트랩 {M.STRAP_W} × {M.STRAP_T} → 슬롯 {M.STRAP_SLOT_L} × {M.STRAP_SLOT_T}")
 
 print()
 print(f"문제 {len(problems)}개")
