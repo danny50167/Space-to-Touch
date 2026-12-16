@@ -59,6 +59,7 @@ v1 초안을 학교 프린터로 처음 출력할 때 보는 표다. 설정은 *
 ## 5. 3DWOX Desktop에서 넣는 법
 신도리코 공식 설명서([3DWOX Desktop 설명서 PDF](https://www.sindoh.com/hubfs/site/catalog/3DWOX_Slicer%20Manual_KOR_201110.pdf))와 검색으로 확인한 이름이다. 버전마다 이름이 조금 다를 수 있다. **확인 못 한 항목은 "(화면에서 찾기)"로 적었다.**
 
+0. **화면이 영어일 때 (12/16 학교 컴퓨터 확인):** 처음 열리는 창은 **Easy Mode**다. 여기서는 Quick Print Profile **Normal Speed - Normal Quality print**, Material **PLA**, Support Placement **None**만 맞추면 된다. 채움과 바닥 접착 종류(래프트인지)는 Easy Mode에 없어서 고급 모드에서 확인한다.
 1. 메뉴 **[모드] → [고급모드]** 로 바꾼다. 간편 모드에서는 출력 품질·재질·서포트·내부 채움 프로파일만 고를 수 있다.
 2. STL을 불러온 뒤 **돌리지 않는다.** 크기가 이상하게 작거나 크면 단위(mm)를 확인한다.
 3. 화면 왼쪽 **설정(Setting)** 버튼 → 고급 설정 창에서 넣는다.
