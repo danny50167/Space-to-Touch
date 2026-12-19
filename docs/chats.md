@@ -38,7 +38,7 @@
 1. `docs/handoff/`의 파일을 읽고 반영한 뒤 지운다.
 2. **빠진 것 찾기:** `docs/handoff/README.md`의 "마지막 반영 커밋"부터 `git log --stat <커밋>..HEAD`를 본다. handoff에 없는 변경(영역 채팅이 기록을 빠뜨린 것)이 있으면 커밋 내용을 보고 같이 반영한다. git 밖 변경은 커밋에 안 보이므로 오늘 쓴 시트가 있으면 사용자에게 한 번 묻는다. 끝나면 "마지막 반영 커밋"을 지금 HEAD로 고친다.
 3. 진행판 DB의 `tasks`를 읽어 `docs/roadmap.md` 체크박스에 옮긴다 (아래 "진행판").
-4. `docs/roadmap.md` "평일 일정" 표에서 오늘 할 일과 밀린 일을 알려 준다.
+4. Google 시트 [Space-to-Touch 평일 일정](https://docs.google.com/spreadsheets/d/1Vfg5AnKIyDpC0D3kTLoxCZ8oy8R2hynQFIkXf1aQO0Y/edit)를 읽고 (일정의 기준, 사용자가 고친다) 오늘 할 일과 밀린 일을 알려 준다. 날짜가 바뀌었으면 roadmap 표와 위젯 `data.json`에 옮긴다. 영역 채팅의 handoff로 끝난 일은 시트 상태를 "완료"로 바꾼다.
 5. 12/16 이후이고 실측값을 아직 못 받았으면 재었는지 묻는다 (`CLAUDE.md` "지금 상태").
 
 **작은 일은 메인에서 바로 한다.** 파일 하나, 몇 줄 정도면 영역 채팅을 열지 않는다. 그 영역 문서를 고쳤으면 커밋 메시지에 남긴다. 긴 작업(모델 다시 만들기, 펌웨어 기능 추가, 시트 새로 만들기, 보고서 쓰기)은 영역 채팅으로 보낸다.
