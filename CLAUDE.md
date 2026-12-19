@@ -62,7 +62,7 @@
 | `docs/chats.md` | 채팅 5개의 역할·고치는 파일·경계 작업, 공통 규칙, 메인 할 일, 진행판, 첫 메시지 |
 | `docs/handoff/` | 영역 채팅 → 메인 전달 (기록마다 파일 하나, 양식은 README) |
 | `docs/decisions.md` | 확정된 설계·생기부 계획·진행 방식의 자세한 내용과 이유, 지금까지 한 일 |
-| `docs/roadmap.md` | 단계별 할 일과 진행 상황 (체크박스), "2주 일정" 표 |
+| `docs/roadmap.md` | 단계별 할 일과 진행 상황 (체크박스), "평일 일정" 표 |
 | `docs/parts.md` | 준비물, 부품 점검, 쇼핑몰 조사 요령 |
 | `docs/purchases-2026-11.xlsx` | 실제 구매 내역 (Google 시트와 같은 내용) |
 | `docs/design-notes.md` | 센서 각도 계산, 이차곡선 분석, 모터 위치, 진동 표현, PLA 설계 |
