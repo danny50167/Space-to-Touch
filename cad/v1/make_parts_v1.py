@@ -89,7 +89,9 @@ GP_AXIS_BACK = 8.5            # 바 뒷면에서 축까지 (스트랩 손가락 
 MOD_W, MOD_L = 24.5, 21.0     # 모듈: x(밴드를 가로지름) × y(밴드 방향)
 MOTOR_D = 10.0
 MOD_MOTOR_TOP = 4.8           # 12/15 실측: 기판 아랫면 ~ 모터 꼭대기
-MOD_HEADER_TOP = 8.0          # 12/15 실측: 기판 아랫면 ~ 핀헤더 꼭대기 (모터보다 3.2 mm 높다!)
+# 12/15 실측: 핀헤더 꼭대기 8.0 (모터보다 3.2 높아 피부에 먼저 닿음) → 12/16 핀헤더를 떼고 전선을 직접 납땜했다
+MOD_HEADER_TOP = PCB_T + 1.6  # 전선(지름 약 1.6)이 기판에 누운 높이 (가정, 납땜 뒤 높이 확인)
+WIRE_GROOVE_W, WIRE_GROOVE_D = 4.0, 1.0   # 덱 아랫면 전선 홈: 전선이 기판 뒤쪽으로 나와도 들어가게
 MOTOR_H = MOD_MOTOR_TOP - PCB_T   # 기판 윗면 ~ 모터 꼭대기 (모듈 기판 두께는 1.6 가정)
 MOTOR_X = -MOD_W / 2 + 2.0 + MOTOR_D / 2   # 모터 중심 (핀헤더 반대쪽, 사진으로 어림)
 FOAM_T = 1.0                  # 폼 양면테이프 두께
@@ -114,7 +116,7 @@ EXB_UNDER = 4.0               # ★ 확인: 뒷면 핀 끝 길이. 높이 14.5·
 EXB_HOLES = [(2.3, 45.7), (1.9, 19.2), (62.7, 51.2), (61.9, 4.8)]
 BP_T = 3.0                    # 판 두께
 BP_STANDOFF_H = 6.0           # 판 윗면 ~ 보드 뒷면 (뒷면 핀 4 + 여유 2)
-BP_STANDOFF_D = 6.0
+BP_STANDOFF_D = 8.0           # 12/16 결정: 꽉 찬 기둥. 보드 구멍 자리에 달군 M3 나사로 구멍을 낸다 (구멍 위치 오차를 흡수)
 BP_CLR = 0.3                  # 보드 외형과 멈춤턱 사이 틈
 STOP_L, STOP_T, STOP_UP = 4.0, 2.5, 1.2   # 멈춤턱: 길이, 두께, 보드 윗면보다 높은 양
 STRAP_W, STRAP_T = 38.0, 1.8  # 헤드 스트랩 뒤 띠 (12/15 실측)
@@ -124,6 +126,9 @@ STRAP_BAR = 5.5               # 슬롯 바깥 살
 TIE_STRIP = 8.0               # 보드 아래 케이블타이 띠
 TIE_SLOT_W, TIE_SLOT_L, TIE_PITCH = 2.0, 4.5, 8.0   # 케이블타이 구멍 (가로 × 세로), 두 구멍 사이
 TIE_X = (12.0, 65.0)          # 왼쪽: I2C·모터 선, 오른쪽: USB 선
+# 허리 상자 (12/16·12/20 결정: ESP32를 허리 옆구리에). 뒤판과 같은 판에 슬롯만 크게: 벨트(폭 40 이하) 또는 고무 밴드(50 × 2.7)
+BELT_SLOT_L, BELT_SLOT_T = 52.0, 5.0
+WB_RIM_H = 4.0                # 보드 윗면보다 높은 테두리 (옷에 걸리지 않게)
 
 
 # ═══════════════ 도우미 ═══════════════
@@ -280,6 +285,8 @@ def vib_holder():
     walls = walls.cut(box(ix / 2 - 0.1, ox / 2 + 0.1, -NOTCH_W / 2, NOTCH_W / 2, -1, WALL_H + 0.02))
     deck = box(-DECK_X / 2, DECK_X / 2, -DECK_Y / 2, DECK_Y / 2, WALL_H, WALL_H + DECK_T)
     h = walls.union(deck)
+    # 전선 홈: 납땜 자리(+x 끝) 위 덱 아랫면을 1 mm 파낸다
+    h = h.cut(box(ix / 2 - WIRE_GROOVE_W, DECK_X / 2 + 0.1, -NOTCH_W / 2, NOTCH_W / 2, WALL_H - 0.1, WALL_H + WIRE_GROOVE_D))
     # 날개 끝 발: 벽 끝을 바닥에 놓고 출력할 때 날개가 공중에 뜨지 않게 (벽 ~ 발 사이는 브리지)
     for sx in (-1, 1):
         h = h.union(box(min(sx * (DECK_X / 2 - FOOT_T), sx * DECK_X / 2), max(sx * (DECK_X / 2 - FOOT_T), sx * DECK_X / 2),
@@ -316,26 +323,28 @@ def vib_holder():
     return h
 
 
-def back_plate():
-    """z = 0 이 머리 쪽(바닥에 놓고 출력). 보드 왼쪽 아래 모서리가 (0, 0), 보드 뒷면 z = BP_T + BP_STANDOFF_H."""
-    side = STRAP_GAP + STRAP_SLOT_T + STRAP_BAR
+def back_plate(slot_l=None, slot_t=None):
+    """z = 0 이 몸 쪽(바닥에 놓고 출력). 보드 왼쪽 아래 모서리가 (0, 0), 보드 뒷면 z = BP_T + BP_STANDOFF_H."""
+    slot_l = STRAP_SLOT_L if slot_l is None else slot_l
+    slot_t = STRAP_SLOT_T if slot_t is None else slot_t
+    side = STRAP_GAP + slot_t + STRAP_BAR
     x0, x1 = -side, EXB_W + side
     y0, y1 = -BP_CLR - STOP_T - TIE_STRIP, EXB_H + BP_CLR + STOP_T
+    yc = EXB_H / 2
+    y0, y1 = min(y0, yc - slot_l / 2 - 3), max(y1, yc + slot_l / 2 + 3)
     p = box(x0, x1, y0, y1, 0, BP_T).edges("|Z").fillet(4.0)
     # 스트랩 슬롯 (띠가 판 뒤, 머리 쪽을 지나고 양 끝 슬롯으로 나온다)
-    yc = EXB_H / 2
-    for xs in (-STRAP_GAP - STRAP_SLOT_T, EXB_W + STRAP_GAP):
-        p = p.cut(box(xs, xs + STRAP_SLOT_T, yc - STRAP_SLOT_L / 2, yc + STRAP_SLOT_L / 2, -1, BP_T + 1))
+    for xs in (-STRAP_GAP - slot_t, EXB_W + STRAP_GAP):
+        p = p.cut(box(xs, xs + slot_t, yc - slot_l / 2, yc + slot_l / 2, -1, BP_T + 1))
     # 케이블타이 구멍 2쌍
     ty = -BP_CLR - STOP_T - TIE_STRIP / 2
     for tx in TIE_X:
         for dx in (-TIE_PITCH / 2, TIE_PITCH / 2):
             p = p.cut(box(tx + dx - TIE_SLOT_W / 2, tx + dx + TIE_SLOT_W / 2, ty - TIE_SLOT_L / 2, ty + TIE_SLOT_L / 2, -1, BP_T + 1))
     zb = BP_T + BP_STANDOFF_H                     # 보드 뒷면
-    # 받침 기둥 4개 + M3 구멍 (M3×10을 바로 박는다)
+    # 받침 기둥 4개 (꽉 찬 원기둥. 보드를 얹고 구멍 자리에 달군 M3 나사로 구멍을 낸 뒤 M3×10을 박는다)
     for hx, hy in EXB_HOLES:
         p = p.union(cyl_along((hx, hy, BP_T - 0.01), (0, 0, 1), BP_STANDOFF_D / 2, BP_STANDOFF_H + 0.01))
-        p = p.cut(cyl_along((hx, hy, zb - BP_M3_DEPTH), (0, 0, 1), M3_PILOT / 2, BP_M3_DEPTH + 0.1))
     # 멈춤턱: 위·아래·왼쪽 변. 오른쪽은 DC 잭·USB 단자가 튀어나와서 비운다
     zt = zb + EXB_PCB_T + STOP_UP
     for cx in (22.0, 45.0):
@@ -344,6 +353,16 @@ def back_plate():
     for cy in (28.0, 36.0):
         p = p.union(box(-BP_CLR - STOP_T, -BP_CLR, cy - STOP_L / 2, cy + STOP_L / 2, BP_T - 0.01, zt))
     return p
+
+
+def waist_box():
+    """허리 상자: 뒤판과 같은 구조 + 벨트·밴드 슬롯 + 보드 둘레 테두리(오른쪽은 단자 때문에 연다)."""
+    p = back_plate(BELT_SLOT_L, BELT_SLOT_T)
+    zt = BP_T + BP_STANDOFF_H + EXB_PCB_T + WB_RIM_H
+    t, c = 1.6, BP_CLR + STOP_T          # 테두리 두께, 보드에서 떨어진 거리 (멈춤턱 바깥)
+    rim = (box(-c - t, EXB_W + 1.0, -c - t, EXB_H + c + t, BP_T - 0.01, zt)
+           .cut(box(-c, EXB_W + 2.0, -c, EXB_H + c, 0, zt + 1)))
+    return p.union(rim)
 
 
 def exp_board_ref():
@@ -361,7 +380,7 @@ def vib_module_ref():
     zb = -1.0 + MOTOR_H                 # 기판 윗면(모터 쪽) 높이
     board = box(-MOD_W / 2, MOD_W / 2, -MOD_L / 2, MOD_L / 2, zb, zb + PCB_T)
     motor = cyl_along((MOTOR_X, 0, zb), (0, 0, -1), MOTOR_D / 2, MOTOR_H)
-    conn = box(MOD_W / 2 - 1.0, MOD_W / 2 + 16.0, -3.8, 3.8, zb - (MOD_HEADER_TOP - PCB_T), zb)   # 핀헤더 + 커넥터 (12/15 실측 높이)
+    conn = box(MOD_W / 2 - 1.0, MOD_W / 2 + 16.0, -3.8, 3.8, zb - (MOD_HEADER_TOP - PCB_T), zb)   # 납땜한 전선 (모터 쪽으로 누움)
     foam = box(-MOD_W / 2 + 1, MOD_W / 2 - 4, -MOD_L / 2 + 1, MOD_L / 2 - 1, zb + PCB_T, zb + PCB_T + FOAM_T)
     return board.union(motor).union(conn), foam
 
@@ -434,6 +453,9 @@ def main():
     b = back_plate()
     cq.exporters.export(b, str(OUT / "back_plate_v1.step"))
     export_print_stl(b, "back_plate_v1")                          # 머리 쪽을 바닥에
+    w = waist_box()
+    cq.exporters.export(w, str(OUT / "waist_box_v1.step"))
+    export_print_stl(w, "waist_box_v1")                           # 몸 쪽을 바닥에
     for phi in (0, 25):
         parts, refs, cones = assembly(phi)
         asm = cq.Assembly(name=f"assembly_{phi:02d}")

@@ -296,15 +296,19 @@ if M.BP_STANDOFF_H - M.EXB_UNDER < 1.0:
     bad(f"뒷면 핀 끝 ~ 판 사이 {M.BP_STANDOFF_H - M.EXB_UNDER:.1f} mm (1 mm 이상)")
 else:
     ok(f"뒷면 핀 끝 ~ 판 사이 {M.BP_STANDOFF_H - M.EXB_UNDER:.1f} mm")
-screw_in = 10 - M.EXB_PCB_T
-skin = M.BP_T + M.BP_STANDOFF_H - M.BP_M3_DEPTH
-if screw_in > M.BP_M3_DEPTH or skin < 0.3:
-    bad(f"M3×10이 기둥 구멍({M.BP_M3_DEPTH})보다 길거나 바닥이 얇다 ({skin:.1f})")
-else:
-    ok(f"M3×10: 기둥에 {screw_in:.1f} mm 들어간다 (구멍 {M.BP_M3_DEPTH}, 바닥 {skin:.1f} mm 남음)")
-wall = (M.BP_STANDOFF_D - M.M3_PILOT) / 2
-(ok if wall >= WALL_MIN else bad)(f"기둥 구멍 둘레 벽 {wall:.2f} mm")
+ok(f"기둥 지름 {M.BP_STANDOFF_D} 꽉 참: 보드를 얹고 구멍 자리에 달군 M3로 구멍을 낸다 (M3×10이 기둥에 {10 - M.EXB_PCB_T:.1f} mm 들어간다, 기둥+판 {M.BP_STANDOFF_H + M.BP_T:.0f} mm)")
 ok(f"스트랩 {M.STRAP_W} × {M.STRAP_T} → 슬롯 {M.STRAP_SLOT_L} × {M.STRAP_SLOT_T}")
+
+print("9. 허리 상자")
+wb = M.waist_box()
+if len(wb.solids().vals()) != 1 or not wb.val().isValid():
+    bad("허리 상자 형상이 올바르지 않다")
+wv = wb.val(); bb = wv.BoundingBox()
+ok(f"허리 상자 {bb.xlen:.1f} × {bb.ylen:.1f} × {bb.zlen:.1f} mm, 100% 채울 때 {wv.Volume() * PLA_DENSITY:.1f} g")
+for nm, ref in (("확장보드 기판", board), ("뒷면 핀 공간", under)):
+    v = inter_vol(wv, solid_of(ref))
+    (ok if v < 1e-3 else bad)(f"{nm}과 허리 상자 겹침 {v:.2f} mm³")
+ok(f"벨트·밴드 슬롯 {M.BELT_SLOT_L} × {M.BELT_SLOT_T} (고무 밴드 {M.BAND_W} × {M.BAND_T}도 들어간다)")
 
 print()
 print(f"문제 {len(problems)}개")
