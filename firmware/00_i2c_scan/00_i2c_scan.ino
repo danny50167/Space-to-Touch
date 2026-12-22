@@ -6,11 +6,12 @@
  *
  * 배선: 01(센서 1개 직접 연결) 또는 02(멀티플렉서) 배선 그대로
  *   ESP32는 센서·멀티플렉서·MPU-6050을 모두 3.3V 핀에 연결한다 (docs/wiring.md 1장)
- * 시리얼 (115200 baud): 아무 키나 보내면 다시 검사한다.
+ * 5초마다 저절로 검사하고, 결과를 USB(115200 baud)와 Wi-Fi(SpaceToTouch)로 함께 보낸다 (docs/esp32.md 3장).
  *   가진 센서 6개를 채널 0~5에 꽂으면 한 번에 검사할 수 있다. 장치에는 그중 3개(채널 0~2)를 쓰고 나머지는 예비로 둔다.
  */
 
 #include <Wire.h>
+#include "wifi_log.h"
 
 const uint8_t MUX_ADDR = 0x70;
 const uint8_t TOF_ADDR = 0x29;
@@ -38,15 +39,15 @@ int32_t readModelId() {
 bool checkTof() {
   int32_t id = readModelId();
   if (id == VL53L1X_MODEL_ID) {
-    Serial.println(F("    → VL53L1X 확인"));
+    Log.println(F("    → VL53L1X 확인"));
     return true;
   }
   if (id < 0) {
-    Serial.println(F("    → 모델 ID를 읽지 못함"));
+    Log.println(F("    → 모델 ID를 읽지 못함"));
   } else {
-    Serial.print(F("    → 모델 ID 0x"));
-    Serial.print((uint16_t)id, HEX);
-    Serial.println(F(": VL53L1X가 아님 (VL53L0X 등 다른 센서인지 판매 페이지 확인)"));
+    Log.print(F("    → 모델 ID 0x"));
+    Log.print((uint16_t)id, HEX);
+    Log.println(F(": VL53L1X가 아님 (VL53L0X 등 다른 센서인지 판매 페이지 확인)"));
   }
   return false;
 }
@@ -59,16 +60,16 @@ uint8_t scanBus(int16_t skip, bool &tofOk) {
   for (uint8_t addr = 1; addr < 127; addr++) {
     if (addr == skip || !present(addr)) continue;
     found++;
-    Serial.print(F("  0x"));
-    if (addr < 16) Serial.print('0');
-    Serial.print(addr, HEX);
-    if (addr == MUX_ADDR) Serial.print(F("  TCA9548A 멀티플렉서"));
-    if (addr == TOF_ADDR) Serial.print(F("  ToF 센서 주소"));
-    if (addr == 0x68) Serial.print(F("  MPU-6050 (머리 각도 센서, 멀티플렉서 채널마다 보이는 것이 정상)"));
-    Serial.println();
+    Log.print(F("  0x"));
+    if (addr < 16) Log.print('0');
+    Log.print(addr, HEX);
+    if (addr == MUX_ADDR) Log.print(F("  TCA9548A 멀티플렉서"));
+    if (addr == TOF_ADDR) Log.print(F("  ToF 센서 주소"));
+    if (addr == 0x68) Log.print(F("  MPU-6050 (머리 각도 센서, 멀티플렉서 채널마다 보이는 것이 정상)"));
+    Log.println();
     if (addr == TOF_ADDR) tofOk = checkTof();
   }
-  if (found == 0) Serial.println(F("  장치 없음"));
+  if (found == 0) Log.println(F("  장치 없음"));
   return found;
 }
 
@@ -81,24 +82,24 @@ void selectChannel(int8_t ch) {
 
 void runScan() {
   bool tofOk;
-  Serial.println();
-  Serial.println(F("=== I2C 검사 ==="));
+  Log.println();
+  Log.println(F("=== I2C 검사 ==="));
 
   bool mux = present(MUX_ADDR);
   if (mux) selectChannel(-1);  // 이전에 열려 있던 채널을 닫고 본 버스만 본다
 
-  Serial.println(F("[본 버스]"));
+  Log.println(F("[본 버스]"));
   if (scanBus(-1, tofOk) == 0) {
-    Serial.println(F("# 아무것도 없음: 전원(VIN, GND), SDA/SCL 위치(ESP32는 21, 22), 납땜 상태를 확인하세요"));
+    Log.println(F("# 아무것도 없음: 전원(VIN, GND), SDA/SCL 위치(ESP32는 21, 22), 납땜 상태를 확인하세요"));
     return;
   }
   if (!mux) return;
 
   bool ok[NUM_SENSORS];
   for (uint8_t ch = 0; ch < 8; ch++) {
-    Serial.print(F("[채널 "));
-    Serial.print(ch);
-    Serial.println(']');
+    Log.print(F("[채널 "));
+    Log.print(ch);
+    Log.println(']');
     selectChannel(ch);
     scanBus(MUX_ADDR, tofOk);
     if (ch < NUM_SENSORS) ok[ch] = tofOk;
@@ -106,24 +107,33 @@ void runScan() {
   selectChannel(-1);
 
   // 점검 기록표(docs/parts.md)에 옮겨 적기 좋은 한 줄 요약
-  Serial.print(F("# 채널별 VL53L1X:"));
+  Log.print(F("# 채널별 VL53L1X:"));
   for (uint8_t ch = 0; ch < NUM_SENSORS; ch++) {
-    Serial.print(' ');
-    Serial.print(ch);
-    Serial.print(ok[ch] ? F("=O") : F("=X"));
+    Log.print(' ');
+    Log.print(ch);
+    Log.print(ok[ch] ? F("=O") : F("=X"));
   }
-  Serial.println();
+  Log.println();
 }
 
 void setup() {
-  Serial.begin(115200);
+#if defined(ARDUINO_ARCH_ESP32)
+  // 모터 핀을 끈다. 그대로 두면 신호가 떠 있어서 꽂아 둔 진동 모듈이 저절로 돈다 (12/22 확인)
+  for (uint8_t pin : {25, 26, 27}) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, LOW);
+  }
+#endif
+  Log.begin(115200);
   Wire.begin();
-  runScan();
 }
 
 void loop() {
-  if (Serial.available()) {
-    while (Serial.available()) Serial.read();
+  static uint32_t last = 0;
+  while (Log.available()) Log.read();  // available()이 새로 연결한 맥북을 받아들인다
+  if (last == 0 || millis() - last >= 5000) {
     runScan();
+    last = millis();
   }
+  delay(10);
 }

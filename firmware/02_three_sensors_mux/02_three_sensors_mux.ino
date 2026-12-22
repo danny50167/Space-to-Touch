@@ -61,6 +61,13 @@ void setContinuous(bool on) {
 }
 
 void setup() {
+#if defined(ARDUINO_ARCH_ESP32)
+  // 모터 핀을 끈다. 그대로 두면 신호가 떠 있어서 꽂아 둔 진동 모듈이 저절로 돈다 (12/22 확인)
+  for (uint8_t pin : {25, 26, 27}) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, LOW);
+  }
+#endif
   Log.begin(115200);
   Wire.begin();
 

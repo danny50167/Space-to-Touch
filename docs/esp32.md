@@ -56,9 +56,20 @@
 2. 도구 → 보드 → esp32 → **ESP32 Dev Module**을 고른다.
 3. 도구 → 포트에서 `/dev/cu.usbserial-…` 또는 `/dev/cu.wchusbserial-…`을 고른다.
    - 포트가 안 보이면: 케이블이 충전 전용인지 확인한다 → 보드의 USB 칩 드라이버를 설치한다. CP2102는 Silicon Labs 홈페이지의 "CP210x VCP Driver"(macOS용)다.
-4. `firmware/00_i2c_scan`을 업로드한다. 시리얼 모니터(115200 baud)에 "장치 없음"이 나오면 성공이다. 아무것도 연결하지 않았으니 정상이다.
+4. `firmware/00_i2c_scan`을 업로드한다. 시리얼 모니터(115200 baud)나 Wi-Fi(아래)에 "장치 없음"이 나오면 성공이다. 아무것도 연결하지 않았으니 정상이다.
    - 업로드 중 `Connecting....`에서 멈추면 보드의 **BOOT 버튼**을 누른 채로 기다리다가, 업로드가 시작되면 뗀다.
    - DevKitC는 보드에 깜빡이는 LED가 없는 제품이 많다. 그래서 Blink 대신 이 방법으로 확인한다.
+
+### IDE가 하얗게 멈추거나 USB 글자가 깨질 때 (12/22 실제로 겪음)
+학생 맥북(M4, macOS 27, IDE 2.3.11)에서 IDE가 여러 번 흰 화면으로 멈췄고, USB를 다시 꽂으면 시리얼 글자가 깨졌다. ESP32만 꽂아도 깨져서 배선 탓은 아니다. 정확한 원인은 모른다. **업로드는 터미널로, 결과는 Wi-Fi로** 받으면 된다.
+1. 스케치 폴더는 홈 폴더의 `SpaceToTouch`에 둔다 (iCloud와 동기화되는 문서·데스크탑은 피한다).
+2. IDE를 끄고 터미널에 넣는다. 첫 줄은 터미널 창을 열 때마다 한 번 넣는다.
+   ```bash
+   CLI=$(find "/Applications/Arduino IDE.app" -name arduino-cli -type f | head -1)
+   "$CLI" compile --upload -b esp32:esp32:esp32 -p /dev/cu.usbserial-0001 ~/SpaceToTouch/00_i2c_scan
+   ```
+   `Hard resetting`이 나오면 성공이다. 다른 스케치는 끝의 폴더 이름만 바꾼다.
+3. 맥북을 Wi-Fi SpaceToTouch(`touch1234`)에 연결하고 `nc 192.168.4.1 2323`을 넣는다. `00`은 5초마다 결과가 나온다.
 
 ## 3. 데이터 받기와 분석 (12/4 정함)
 **흐름:** ESP32 → (Wi-Fi) → 맥북 `데이터받기.command` → CSV 파일 → Google 드라이브 → Google 시트에서 분석
@@ -132,7 +143,7 @@ nc 192.168.4.1 2323 | tee approach_slow_1.csv
 |---|---|
 | 포트가 안 보인다 | 데이터용 케이블인지, USB 칩 드라이버를 설치했는지 |
 | `Connecting....`에서 멈춘다 | BOOT 버튼을 누른 채 업로드 |
-| Wi-Fi 목록에 SpaceToTouch가 없다 | 보드에 전원이 들어왔는지, `02`·`04`·`05` 중 하나를 올렸는지 (`00`, `01`, `03`은 Wi-Fi를 켜지 않는다) |
+| Wi-Fi 목록에 SpaceToTouch가 없다 | 보드에 전원이 들어왔는지, `01`이 아닌 스케치를 올렸는지 (`01`만 Wi-Fi를 켜지 않는다. `00`·`03`은 12/22부터 켠다) |
 | `nc`가 아무것도 안 받는다 | 맥북이 SpaceToTouch에 연결돼 있는지. `nc`를 끄고 다시 실행한다 |
 | 받다가 멈춘다 | 너무 멀리 갔는지. `nc`를 다시 실행하면 다시 받는다 (ESP32는 새 연결을 기다린다) |
 | 모터가 약하게 돈다 | 모듈이 3.3V 신호로 완전히 켜지지 않는 것일 수 있다. IN 선을 ESP32 핀에서 뺀 뒤, ESP32 3.3V 핀에 직접 연결할 때와 보조배터리 5V에 직접 연결할 때 세기를 비교한다 (`docs/wiring.md` 2장) |
