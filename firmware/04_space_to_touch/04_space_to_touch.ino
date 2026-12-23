@@ -15,10 +15,12 @@
  *   → 한 번 측정한 데이터로 필터 전과 후를 같이 비교할 수 있다 (원래값으로 단계를 다시 계산).
  *
  * 고장 처리 (12/23)
- *   켤 때 멀티플렉서나 센서를 못 찾음 → 모터 전체가 "드르륵 드르륵". 될 때까지 계속 다시 찾는다.
- *   쓰는 중에 센서 하나가 0.5초 넘게 멈춤 → 그 자리 모터만 "드르륵 드르륵". 나머지 둘은 그대로 일하고,
+ *   켤 때 멀티플렉서나 센서를 못 찾음 → 될 때까지 계속 다시 찾는다.
+ *   쓰는 중에 센서 하나가 0.5초 넘게 멈춤 → 그 자리 모터는 끈다. 나머지 둘은 그대로 일하고,
  *     멈춘 센서는 1초마다 다시 켜 본다. 멈춘 동안 그 센서의 거리는 -1, 단계는 0으로 적는다.
  *   어느 센서인지는 "# 센서 N 멈춤 / 다시 나옴 / 초기화 실패" 줄로 알린다.
+ *   ERROR_VIBRATION을 true로 바꾸면 고장일 때 모터도 "드르륵 드르륵" 울린다.
+ *     (착용하면 화면을 못 보므로, 조용한 것이 "장애물 없음"인지 "고장"인지 구별하려면 켠다)
  *
  * 시리얼 명령
  *   d : CSV 출력 켜기/끄기 (처음에는 켜져 있다)
@@ -45,6 +47,7 @@ const uint16_t PULSE_PERIOD_MS[4] = {1, 700, 300, 1};
 
 const uint8_t MAX_DUTY = 150;          // 출발점. 3V 모터에 5V 전원이면 약 2.9V. 세기와 발열을 보고 실험으로 정한다
 const uint16_t STALE_MS = 500;         // 이 시간 동안 새 값이 없으면 센서 고장으로 판단
+const bool ERROR_VIBRATION = false;    // 고장을 진동으로도 알릴지 (12/23: 끔, 무선으로만 알린다)
 const uint16_t ERROR_PERIOD_MS = 2000; // 고장 알림 주기
 const uint16_t RETRY_MS = 1000;        // 멈춘 센서를 다시 켜 보는 간격
 const uint16_t RESTART_MS = 80;        // 센서 하나를 다시 켜는 데 걸리는 시간의 여유값
@@ -167,6 +170,7 @@ bool startSensor(uint8_t i) {
 
 // 고장 알림 박자: 짧게 두 번 ("드르륵 드르륵")
 bool errorPatternOn(uint32_t now) {
+  if (!ERROR_VIBRATION) return false;
   uint16_t phase = now % ERROR_PERIOD_MS;
   return phase < 100 || (phase >= 200 && phase < 300);
 }
@@ -189,6 +193,7 @@ bool motorsIdle(uint32_t now) {
   for (uint8_t i = 0; i < NUM_ZONES; i++) {
     uint8_t lv = level[i];
     if (stalled[i]) {
+      if (!ERROR_VIBRATION) continue;
       uint16_t phase = now % ERROR_PERIOD_MS;
       if (phase < 300 || phase + RESTART_MS > ERROR_PERIOD_MS) return false;
     } else if (lv == 1 || lv == 2) {
