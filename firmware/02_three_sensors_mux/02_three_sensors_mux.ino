@@ -60,6 +60,7 @@ void storeResult(uint8_t i, uint16_t mm) {
 // 센서를 처음 켜거나 다시 켠다
 bool startSensor(uint8_t i) {
   selectChannel(i);
+  sensors[i] = VL53L1X();  // 라이브러리가 기억하는 예전 보정 상태를 지우고 새로 시작한다
   sensors[i].setTimeout(500);
   if (!sensors[i].init()) return false;
   sensors[i].setDistanceMode(VL53L1X::Long);
