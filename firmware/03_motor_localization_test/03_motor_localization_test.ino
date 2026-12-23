@@ -18,9 +18,20 @@
  *           phyphox 진동수 측정, 진동 격리 측정용 (docs/experiments.md)
  *     p   : 마지막 실험 결과 다시 보기 (Wi-Fi가 끊겨 결과를 놓쳤을 때)
  *     t   : 실험 시작 (모터마다 TRIALS_PER_MOTOR번, 무작위 순서)
+ *     m   : 의대 친구 실험 (아래 "거리 경고 읽기 실험")
  *   실험 중:
  *     1~3 : 참가자의 답 입력 (실험자가 대신 입력)
  *     r   : 같은 자극 다시 주기
+ *
+ * 거리 경고 읽기 실험 (m, 12/23 추가)
+ *   질문: 거리 경고를 리듬 / 세기 / 리듬+세기로 줄 때 어느 쪽을 더 빠르고 정확하게 읽을까?
+ *   가운데 모터 하나로 1 멀다 / 2 가깝다 / 3 아주 가깝다를 무작위로 울린다 (방식마다 15번).
+ *   참가자가 버튼을 누르는 순간 답과 반응 시간을 적는다.
+ *     버튼 3개: ESP32 18 (1 멀다), 19 (2 가깝다), 23 (3 아주 가깝다). 다른 쪽 다리는 G. 저항은 필요 없다.
+ *   맥북에서 1~3을 쳐도 답이 되지만, 사람이 옮겨 치는 시간이 섞이므로 반응 시간으로 쓰지 않는다
+ *     (입력 칸에 key로 적힌다).
+ *   순서: m → 참가자 번호 1~6 → 방식마다 [연습: 1~3으로 들려주기 → g → 15번] × 3
+ *   실험 중: x 답 없음(0으로 적는다), q 그만두기
  *
  * 결과: 정확도, 혼동 행렬, 시행별 CSV → 엑셀에 붙여넣어 분석
  *
@@ -51,6 +62,39 @@ bool continuous = false;    // v 명령으로 계속 진동 중인지
 uint8_t order[NUM_TRIALS];
 uint8_t answers[NUM_TRIALS];
 bool hasResults = false;    // p 명령으로 다시 보여 줄 결과가 있는지
+
+// ---- 거리 경고 읽기 실험 (m) ----
+#if defined(ARDUINO_ARCH_ESP32)
+const uint8_t BUTTON_PINS[3] = {18, 19, 23};  // 1 멀다, 2 가깝다, 3 아주 가깝다
+#elif defined(ARDUINO_AVR_MEGA2560)
+const uint8_t BUTTON_PINS[3] = {22, 23, 24};
+#else  // Uno
+const uint8_t BUTTON_PINS[3] = {7, 8, 9};
+#endif
+
+const uint8_t READ_MOTOR = 1;           // 가운데 모터
+const uint8_t REPEATS_PER_LEVEL = 5;    // 단계 3개 × 5번 = 방식마다 15번
+const uint8_t READ_TRIALS = 3 * REPEATS_PER_LEVEL;
+const uint16_t MAX_STIMULUS_MS = 5000;  // 답이 없으면 여기까지만 울린다
+const uint16_t WAIT_MIN_MS = 1000;      // 다음 진동까지 무작위로 기다린다 (미리 맞춰 누르지 못하게)
+const uint16_t WAIT_MAX_MS = 2500;
+const uint8_t FULL_DUTY = 150;                      // 리듬 방식의 세기 (04의 MAX_DUTY와 같다)
+const uint8_t LEVEL_DUTY[3] = {70, 110, 150};       // 세기 방식의 단계 값. 먼저 느껴 보고 고친다
+const uint16_t LEVEL_ON_MS[3] = {80, 80, 1};        // 리듬은 04와 같다
+const uint16_t LEVEL_PERIOD_MS[3] = {700, 300, 1};  // 3단계는 쉬지 않고 울린다
+
+const char *const MODE_NAMES[3] = {"rhythm", "intensity", "both"};
+// 참가자마다 방식 순서를 바꿔 순서 효과를 나눈다 (0 리듬, 1 세기, 2 리듬+세기)
+const uint8_t MODE_ORDER[6][3] = {{0, 1, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}, {0, 2, 1}, {1, 0, 2}};
+
+struct ReadTrial {
+  uint8_t mode, actual, answer;  // answer 0 = 답 없음
+  bool button;                   // 버튼으로 답했는지
+  uint32_t rtMs;
+};
+ReadTrial readTrials[3 * READ_TRIALS];
+uint8_t readCount = 0;
+uint8_t participant = 0;
 
 void vibrate(uint8_t motor, uint16_t ms) {
   analogWrite(MOTOR_PINS[motor], duty);
@@ -137,6 +181,192 @@ void runTest() {
   printResults();
 }
 
+// 거리 단계(0~2)를 방식에 맞게 울린다. elapsed는 진동을 시작한 뒤 지난 시간
+void driveLevel(uint8_t mode, uint8_t level, uint32_t elapsed) {
+  bool on = mode == 1 || elapsed % LEVEL_PERIOD_MS[level] < LEVEL_ON_MS[level];
+  uint8_t strength = mode == 0 ? FULL_DUTY : LEVEL_DUTY[level];
+  analogWrite(MOTOR_PINS[READ_MOTOR], on ? strength : 0);
+}
+
+void motorOff() { analogWrite(MOTOR_PINS[READ_MOTOR], 0); }
+
+// 눌린 버튼 번호 0~2, 없으면 -1
+int8_t pressedButton() {
+  for (uint8_t i = 0; i < 3; i++) {
+    if (digitalRead(BUTTON_PINS[i]) == LOW) return i;
+  }
+  return -1;
+}
+
+void printReadHeader() {
+  Log.println(F("trial,participant,mode,actual,answer,rt_ms,input"));
+}
+
+void printReadTrial(uint8_t n) {
+  const ReadTrial &r = readTrials[n];
+  Log.print(n + 1);
+  Log.print(F(",P"));
+  Log.print(participant);
+  Log.print(',');
+  Log.print(MODE_NAMES[r.mode]);
+  Log.print(',');
+  Log.print(r.actual);
+  Log.print(',');
+  Log.print(r.answer);
+  Log.print(',');
+  if (r.answer == 0) Log.print(-1);
+  else Log.print(r.rtMs);
+  Log.print(',');
+  Log.println(r.answer == 0 ? "none" : r.button ? "button" : "key");
+}
+
+// 무작위로 기다린다. 버튼을 미리 누르면 떼고 나서 처음부터 다시 기다린다. q면 false
+bool waitBeforeTrial() {
+  uint32_t start = millis();
+  uint32_t firstLook = start;
+  uint16_t wait = random(WAIT_MIN_MS, WAIT_MAX_MS + 1);
+  bool warned = false;
+  while (millis() - start < wait) {
+    if (Log.available() && Log.read() == 'q') return false;
+    if (pressedButton() >= 0) {
+      // 답한 뒤 손을 떼는 시간은 봐주고, 오래 눌려 있을 때만 알린다
+      if (!warned && millis() - firstLook > 1500) {
+        Log.println(F("# 버튼이 계속 눌려 있음. 떼면 이어서 한다"));
+        warned = true;
+      }
+      start = millis();
+    }
+    delay(1);
+  }
+  return true;
+}
+
+// 한 번 울리고 답을 받는다. q면 false
+bool runReadTrial(uint8_t mode, uint8_t level) {
+  if (!waitBeforeTrial()) return false;
+  ReadTrial r = {mode, (uint8_t)(level + 1), 0, false, 0};
+  uint32_t start = millis();
+  bool done = false;
+  while (!done) {
+    uint32_t elapsed = millis() - start;
+    if (elapsed < MAX_STIMULUS_MS) driveLevel(mode, level, elapsed);
+    else motorOff();
+
+    int8_t b = pressedButton();
+    if (b >= 0) {
+      r.rtMs = millis() - start;
+      delay(5);  // 전기 잡음이 아닌지 한 번 더 본다
+      if (pressedButton() == b) {
+        r.answer = b + 1;
+        r.button = true;
+        done = true;
+      }
+    } else if (Log.available()) {
+      char c = Log.read();
+      if (c >= '1' && c <= '3') {
+        r.rtMs = millis() - start;
+        r.answer = c - '0';
+        done = true;
+      } else if (c == 'x') {
+        done = true;
+      } else if (c == 'q') {
+        motorOff();
+        return false;
+      }
+    }
+  }
+  motorOff();
+  readTrials[readCount] = r;
+  printReadTrial(readCount++);  // 바로 보내서 중간에 끊겨도 남게 한다
+  return true;
+}
+
+// 연습: 1~3을 치면 그 단계를 2초 들려준다. g면 true, q면 false
+bool practice(uint8_t mode) {
+  Log.print(F("# 연습 ("));
+  Log.print(mode == 0 ? F("리듬") : mode == 1 ? F("세기") : F("리듬+세기"));
+  Log.println(F("): 1 멀다, 2 가깝다, 3 아주 가깝다 들려주기 / g 시작 / q 그만두기"));
+  while (true) {
+    if (!Log.available()) continue;
+    char c = Log.read();
+    if (c >= '1' && c <= '3') {
+      uint32_t start = millis();
+      while (millis() - start < 2000) {
+        driveLevel(mode, c - '1', millis() - start);
+        delay(1);
+      }
+      motorOff();
+    } else if (c == 'g') {
+      return true;
+    } else if (c == 'q') {
+      return false;
+    }
+  }
+}
+
+bool runReadBlock(uint8_t mode) {
+  if (!practice(mode)) return false;
+  uint8_t levels[READ_TRIALS];
+  for (uint8_t i = 0; i < READ_TRIALS; i++) levels[i] = i % 3;
+  for (uint8_t i = READ_TRIALS - 1; i > 0; i--) {
+    uint8_t j = random(i + 1);
+    uint8_t tmp = levels[i];
+    levels[i] = levels[j];
+    levels[j] = tmp;
+  }
+  for (uint8_t i = 0; i < READ_TRIALS; i++) {
+    if (!runReadTrial(mode, levels[i])) return false;
+  }
+  return true;
+}
+
+void printReadResults() {
+  printReadHeader();
+  for (uint8_t i = 0; i < readCount; i++) printReadTrial(i);
+}
+
+void runReadTest() {
+  Log.println(F("# 거리 경고 읽기 실험. 참가자 번호(1~6)를 입력하세요. q: 그만두기"));
+  while (true) {
+    if (!Log.available()) continue;
+    char c = Log.read();
+    if (c == 'q') return;
+    if (c >= '1' && c <= '6') {
+      participant = c - '0';
+      break;
+    }
+  }
+  readCount = 0;
+  Log.print(F("# 세기 단계: "));
+  for (uint8_t i = 0; i < 3; i++) {
+    Log.print(LEVEL_DUTY[i]);
+    Log.print(i < 2 ? F(" / ") : F("\n"));
+  }
+  printReadHeader();
+
+  bool finished = true;
+  for (uint8_t b = 0; b < 3 && finished; b++) finished = runReadBlock(MODE_ORDER[participant - 1][b]);
+  if (!finished) {
+    Log.println(F("# 실험을 그만둠. 위에 나온 줄까지만 기록됨"));
+    return;
+  }
+
+  // 끝까지 됐는지 확인하는 용도. 평균 반응 시간과 비교는 시트에서 직접 계산한다
+  Log.println(F("# 실험 끝. 방식별 맞힌 수"));
+  for (uint8_t m = 0; m < 3; m++) {
+    uint8_t correct = 0;
+    for (uint8_t i = 0; i < readCount; i++) {
+      if (readTrials[i].mode == m && readTrials[i].actual == readTrials[i].answer) correct++;
+    }
+    Log.print(F("#  "));
+    Log.print(MODE_NAMES[m]);
+    Log.print(' ');
+    Log.print(correct);
+    Log.print('/');
+    Log.println(READ_TRIALS);
+  }
+}
+
 void stopContinuous() {
   if (!continuous) return;
   continuous = false;
@@ -149,11 +379,12 @@ void setup() {
     pinMode(MOTOR_PINS[i], OUTPUT);
     analogWrite(MOTOR_PINS[i], 0);
   }
+  for (uint8_t i = 0; i < 3; i++) pinMode(BUTTON_PINS[i], INPUT_PULLUP);
   Log.begin(115200);
 #if !defined(ARDUINO_ARCH_ESP32)
   randomSeed(analogRead(A0));  // 연결하지 않은 핀의 잡음으로 매번 다른 순서
 #endif                         // ESP32는 하드웨어 난수 발생기를 쓰므로 필요 없다
-  Log.println(F("# 1~3: 모터 확인, +/-: 세기, v: 계속 진동, t: 실험 시작, p: 결과 다시 보기"));
+  Log.println(F("# 1~3: 모터 확인, +/-: 세기, v: 계속 진동, t: 실험 시작, p: 결과 다시 보기, m: 거리 경고 읽기 실험"));
 }
 
 void loop() {
@@ -182,9 +413,13 @@ void loop() {
     }
   } else if (c == 'p') {
     if (hasResults) printResults();
-    else Log.println(F("# 아직 끝난 실험이 없음"));
+    if (readCount > 0) printReadResults();
+    if (!hasResults && readCount == 0) Log.println(F("# 아직 끝난 실험이 없음"));
   } else if (c == 't') {
     stopContinuous();
     runTest();
+  } else if (c == 'm') {
+    stopContinuous();
+    runReadTest();
   }
 }
