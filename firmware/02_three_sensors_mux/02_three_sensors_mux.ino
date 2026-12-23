@@ -115,9 +115,13 @@ void setup() {
   Log.begin(115200);
   Wire.begin();
 
-  if (!selectChannel(0)) {
+  // 못 찾으면 2초마다 알리고 기다린다. 배선을 고치면 저절로 이어진다
+  while (!selectChannel(0)) {
     Log.println(F("# 멀티플렉서(0x70)를 찾을 수 없음. 배선을 확인하세요."));
-    while (true) {}
+    for (uint8_t k = 0; k < 20; k++) {
+      Log.available();  // 새로 연결한 맥북을 받아들인다 (안 하면 메시지가 무선으로 안 간다)
+      delay(100);
+    }
   }
 
   for (uint8_t i = 0; i < NUM_SENSORS; i++) {
