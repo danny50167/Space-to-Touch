@@ -77,10 +77,10 @@
 **도구를 이렇게 나눈다.** Arduino IDE 시리얼 모니터는 파일로 저장할 수 없고, 긴 출력은 복사도 잘 안 된다. Wi-Fi로 오는 데이터는 받지도 못한다.
 | 스케치 | 받는 방법 | 저장 |
 |---|---|---|
-| `00` 부품 확인 | Arduino IDE (USB) | 저장하지 않는다. 결과는 일지에 적는다 |
+| `00` 부품 확인 | Wi-Fi (`데이터받기.command` 창에서 본다) | 결과는 일지에 적는다 |
 | `01` 센서 1개 | Arduino IDE (USB) | `STATS,평균,표준편차,유효` 줄만 복사해 시트에 붙인다. 조건(모드·거리·표면)은 시트에 직접 적는다 |
-| `03` 위치 인식 | Arduino IDE (USB) | 끝에 나오는 `trial,actual,answer` 표만 복사해 시트에 붙인다 |
-| `02`·`04`·`05` | **Wi-Fi + `데이터받기.command`** | 자동으로 CSV 파일. 책상 실험도 이 방법으로 받는다 |
+| `03` 위치 인식 | **Wi-Fi + `데이터받기.command`** | 자동으로 CSV 파일. 끝에 나오는 `trial,actual,answer` 표를 복사해 시트에 붙인다. 리듬 vs 세기(`m`)는 CSV를 그대로 쓴다 |
+| `02`·`04`·`06` | **Wi-Fi + `데이터받기.command`** | 자동으로 CSV 파일. 책상 실험도 이 방법으로 받는다 |
 
 ### 처음 한 번: 준비
 1. 저장소의 `tools/데이터받기.command`를 바탕화면에 복사한다.
@@ -91,7 +91,7 @@
      ```
 
 ### 실험할 때
-1. `02`·`04`·`05` 중 하나를 업로드한다. 걸으면서 하는 실험이면 USB 선을 빼고 ESP32를 보조배터리에 꽂는다 (USB-A ↔ 마이크로 USB 짧은 선, 보조배터리에 USB-C 단자만 있으면 C ↔ 마이크로 선).
+1. 쓸 스케치(`02`·`03`·`04`·`06`)를 업로드한다. 걸으면서 하는 실험이면 USB 선을 빼고 ESP32를 보조배터리에 꽂는다 (USB-A ↔ 마이크로 USB 짧은 선, 보조배터리에 USB-C 단자만 있으면 C ↔ 마이크로 선).
 2. 맥북 Wi-Fi 목록에서 **SpaceToTouch**에 연결한다. 비밀번호는 `touch1234`다.
    - 이 Wi-Fi에 연결된 동안 맥북은 인터넷이 안 된다. "인터넷 연결 없음"이라고 떠도 정상이다.
 3. 바탕화면의 `데이터받기.command`를 두 번 클릭한다.
@@ -100,7 +100,7 @@
 5. 실험이 끝나면 `Ctrl + C`. 데이터 줄 수와 **가장 크게 빈 시간 간격**이 나온다. 0.5초가 넘으면 경고가 뜨니 일지에 적는다.
 6. 다음 실험 이름을 치면 이어서 받는다. 끝내려면 이름 없이 Enter.
 
-**파일 이름 규칙:** `실험_조건_회차` (예: `approach_fast_3`, `parallel_left2right_1`, `imu_walk_1`). 영어, 숫자, `_`, `-`만 쓴다. 같은 날 같은 이름은 만들 수 없다.
+**파일 이름 규칙:** `실험_조건_회차` (예: `approach_fast_3`, `map_three_25`, `floor_down_1`). 영어, 숫자, `_`, `-`만 쓴다. 같은 날 같은 이름은 만들 수 없다.
 
 ### 실험이 끝나면
 1. 원래 Wi-Fi로 돌아간다.
@@ -109,16 +109,17 @@
    - 칸 색: 노란 칸은 직접 쓰는 칸, 파란 머리글 아래는 자동 계산, **초록 칸은 학생이 직접 수식을 쓰는 칸**이다.
    - 교과 탐구(⭐) 실험의 핵심 계산(평균변화율, TTC, 진동수, 정확도)은 학생이 직접 수식을 쓴다. 그래서 초록 칸은 비워 두었다.
 
-### 분석 시트 (12/4 만듦, 모두 `Space-to-Touch 데이터` 폴더 안)
+### 분석 시트 (12/4 만듦, 감지 영역 지도는 12/23, 모두 `Space-to-Touch 데이터` 폴더 안)
 | 단계 | 시트 | 데이터 | 넣는 법 |
 |---|---|---|---|
 | 2 | [2단계 센서 1개 오차](https://docs.google.com/spreadsheets/d/1YlmtWuUGpO2pgjX_7TOi0N9hneLWkM4dg2qYPYMcCGM/edit) | `01`의 `STATS` 줄 | 붙여넣기 |
-| 3 | [3단계 센서 3개 (평행 배치, 측정 방식)](https://docs.google.com/spreadsheets/d/1PLZkF-rfO4dlao22Y7U8CdUfFaWZz7d2MVXyjGfVmqs/edit) | `02` CSV | 가져오기 |
+| 3 | [3단계 센서 3개 (측정 방식 비교. 평행 배치는 아래 감지 영역 지도로)](https://docs.google.com/spreadsheets/d/1PLZkF-rfO4dlao22Y7U8CdUfFaWZz7d2MVXyjGfVmqs/edit) | `02` CSV | 가져오기 |
+| 3·5 | [3·5단계 감지 영역 지도](https://docs.google.com/spreadsheets/d/11ND5hAZ-dtG1byZcnn4FeOPIYa99TG64NO779gsKZPA/edit) | `06` CSV | 가져오기 (`감지` 탭 위쪽 노란 칸에 탭 이름) |
 | 3 ⭐ | [3단계 ⭐ 미적분 접근 실험](https://docs.google.com/spreadsheets/d/1nKx9r8SI3HtxFHwiWBe2EJtR-q-4ZmP4rgUQRBXwaQU/edit) | `02` CSV | 가져오기 |
 | 4·5 ⭐ | [4·5단계 ⭐ 물리 진동](https://docs.google.com/spreadsheets/d/1xCt4OzIOGKI7pKRgXEISp4-HmaZMXjG3S9gjPDLV9as/edit) | phyphox 측정값 | 안내 탭 참고 |
 | 4 ⭐ | [4단계 ⭐ 생명 위치 인식·두 점 역치](https://docs.google.com/spreadsheets/d/1I80i1k2hrZKtGl9Wjltyvb5YhjV2fYJPiz7qM50ESIU/edit) | `03`의 `trial,actual,answer` 표, 컴퍼스 기록 | 붙여넣기·직접 |
 | 6 | [6단계 통합 (필터 전후)](https://docs.google.com/spreadsheets/d/1X6zgCkU1fXG5xy_GDNAfgSA8TcaIpYGpcVmhVHY1SOg/edit) | `04` CSV | 가져오기 |
-| 7 | [7단계 고개 각도 (MPU-6050)](https://docs.google.com/spreadsheets/d/1WFm87KRbo1dFf7TC5lvoWocvKhsXiS7kDs2k20-JGoE/edit) | `05` CSV | 가져오기 |
+| ~~7~~ | (안 씀, 12/21) [7단계 고개 각도 (MPU-6050)](https://docs.google.com/spreadsheets/d/1WFm87KRbo1dFf7TC5lvoWocvKhsXiS7kDs2k20-JGoE/edit) | `05` CSV | 가져오기 |
 | 8·9 | [8·9단계 사용자 실험](https://docs.google.com/spreadsheets/d/15uFclE-jW4tN8YEjdOk0jL1RvvJG4jBCQA00c61LFe0/edit) | 장애물 코스 기록 | 직접 |
 
 - 시트를 고칠 때는 템플릿을 망가뜨리지 않게 `정리` 탭의 파란 칸 수식은 건드리지 않는다. 같은 실험을 여러 번 하면 가져온 탭만 늘어나고, B2의 탭 이름만 바꿔 가며 본다.
