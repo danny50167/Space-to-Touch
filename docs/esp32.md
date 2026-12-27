@@ -71,13 +71,16 @@
    `Hard resetting`이 나오면 성공이다. 다른 스케치는 끝의 폴더 이름만 바꾼다.
 3. 맥북을 Wi-Fi SpaceToTouch(`touch1234`)에 연결하고 `nc 192.168.4.1 2323`을 넣는다. `00`은 5초마다 결과가 나온다.
 
-### 코드가 바뀌었을 때: `stt` (12/27, 파일을 내려받지 않는다)
-처음 한 번만 터미널에 넣고, 터미널 창을 새로 연다.
-```bash
-mkdir -p ~/SpaceToTouch && curl -fsSL -o ~/SpaceToTouch/stt https://raw.githubusercontent.com/danny50167/Space-to-Touch/claude/tactile-feedback-device-f7zkgq/tools/stt && chmod +x ~/SpaceToTouch/stt && grep -q "alias stt=" ~/.zshrc 2>/dev/null || echo "alias stt=~/SpaceToTouch/stt" >> ~/.zshrc
-```
-그다음부터는 ESP32를 USB로 꽂고, **인터넷이 되는 Wi-Fi**에서 `stt 07`처럼 번호만 친다. 최신 코드를 받아 컴파일하고 올린다. `데이터받기.command`도 최신이 된다. 올리지 않고 받기만 하려면 `stt 받기`.
-- 맥북에서 직접 고친 파일은 `~/SpaceToTouch/이전/`으로 옮겨진다.
+### 코드가 바뀌었을 때 (12/27, 파일을 내려받지 않는다)
+Claude가 채팅에 주는 명령을 터미널에 그대로 붙여 넣는다. ESP32는 USB로 꽂아 둔다.
+- **숫자 몇 개만 바뀔 때:** `sed`로 맥북의 파일을 바로 고치고 올린다. 인터넷이 없어도 된다.
+- **많이 바뀔 때:** `curl`로 저장소의 새 파일을 덮어쓰고 올린다. 인터넷이 되는 Wi-Fi에서 한다.
+  ```bash
+  N=07_vibration_language
+  curl -fsSL -o ~/SpaceToTouch/$N/$N.ino https://raw.githubusercontent.com/danny50167/Space-to-Touch/claude/tactile-feedback-device-f7zkgq/firmware/$N/$N.ino &&
+  CLI=$(find "/Applications/Arduino IDE.app" -name arduino-cli -type f | head -1) &&
+  "$CLI" compile --upload -b esp32:esp32:esp32 -p /dev/cu.usbserial-0001 ~/SpaceToTouch/$N
+  ```
 
 ## 3. 데이터 받기와 분석 (12/4 정함)
 **흐름:** ESP32 → (Wi-Fi) → 맥북 `데이터받기.command` → CSV 파일 → Google 드라이브 → Google 시트에서 분석
