@@ -7,11 +7,12 @@
  *
  * 명령 (치고 Enter. 소문자도 된다)
  *   START P1 R        블록 하나 시작: 연습 6번 → 본시행 24번 → BLOCK END (순서는 아래 순서표)
+ *   START S2 C        추가 실험 블록 (참가자 S1~S6, 조건 A / B / C, 순서는 followup_sequences.h)
  *   ERR               바로 앞 시행을 장치 오류로 표시 (같은 번호의 줄이 ERR로 다시 나온다. 나중 줄을 쓴다)
  *   STOP              지금 하는 것을 그만두기
  *   DUMP              지금 참가자의 기록 전부 다시 보기 (Wi-Fi가 끊겼을 때)
- *   PLAY R 1          패턴 하나를 12초 동안 울리기 (예비 테스트. 버튼이나 STOP으로 멈춤)
- *   DUTY 60 80 100    I·RI의 1·2·3단계 세기(%) 바꾸기
+ *   PLAY R 1          패턴 하나를 12초 동안 울리기. PLAY A 1 ~ PLAY C 3도 된다 (예비 테스트. 버튼이나 STOP으로 멈춤)
+ *   DUTY 60 80 100    I·RI의 1·2·3단계 세기(%) 바꾸기 (A / B / C는 안 바뀐다)
  *   DUTYR 80          R의 고정 세기(%) 바꾸기
  *   SET               지금 설정 보기
  *   MODE LIVE         센서를 켜고 가운데 거리를 1초에 5번 출력, 새 규칙으로 진동
@@ -19,7 +20,7 @@
  *   RULE R            LIVE에서 쓸 규칙 (R / I / RI)
  *   MUTE / UNMUTE     LIVE에서 진동 끄기 / 켜기
  *   CHECK P1 R 1      실제 장애물 확인 블록 12번 (끝의 1, 2 = 첫 번째 / 두 번째 규칙의 순서표)
- *                     상자를 놓고 UNMUTE → 버튼을 누르거나 3초가 지나면 저절로 꺼진다
+ *                     상자를 놓고 UNMUTE → 버튼을 누르거나 4초가 지나면 저절로 꺼진다
  *
  * 세기 100% = PWM 150 (255가 아니다). 모터가 3V 정격일 수 있어 5V 전원에서 150을 넘기지 않는다.
  * DUTY로 바꾼 값은 전원을 끄면 처음 값으로 돌아간다. 확정하면 아래 상수를 고친다.
@@ -32,6 +33,7 @@
 #include <Wire.h>
 #include "wifi_log.h"
 #include <VL53L1X.h>
+#include "followup_sequences.h"  // 추가 실험 S1~S6의 순서
 
 // ===== 진동 언어 설정 =====
 const uint16_t PULSE_MS = 150;        // 펄스 길이. 12/27: 100에서 RI 1단계가 약해 늘림
@@ -45,7 +47,7 @@ const uint16_t DIST_MM[3] = {2000, 1300, 700};  // 이보다 가까우면 1 / 2 
 const uint16_t HYST_MM = 100;                   // 멀어질 때 여유 거리
 
 // ===== 실험 설정 =====
-const uint16_t MAX_STIMULUS_MS = 3000;  // 답이 없으면 여기서 멈추고 무응답
+const uint16_t MAX_STIMULUS_MS = 4000;  // 답이 없으면 여기서 멈추고 무응답
 const uint16_t REST_MIN_MS = 2000;
 const uint16_t REST_MAX_MS = 4000;
 const uint16_t PLAY_MS = 12000;
@@ -57,8 +59,21 @@ const uint8_t BUTTON_PINS[3] = {18, 19, 23};
 const uint8_t MUX_ADDR = 0x70;
 const uint16_t NO_TARGET = 0xFFFF;
 
-enum Rule : uint8_t { R, I, RI };
-const char *const RULE_NAMES[3] = {"R", "I", "RI"};
+enum Rule : uint8_t { R, I, RI, COND_A, COND_B, COND_C };
+const char *const RULE_NAMES[6] = {"R", "I", "RI", "A", "B", "C"};
+
+// ===== 추가 실험 조건 A / B / C (리듬과 세기가 함께 바뀐다. 3단계는 연속) =====
+const uint16_t COND_INTERVAL[3][2] = {{1000, 400}, {750, 300}, {750, 300}};     // 1, 2단계 간격
+const uint8_t COND_DUTY[3][3] = {{60, 80, 100}, {60, 80, 100}, {80, 90, 100}};  // 1, 2, 3단계 세기(%)
+const uint8_t FOLLOWUP = 100;  // 참가자 번호: P1~P4 = 1~4, S1~S6 = 101~106
+const uint8_t *const FU_PRAC[6][3] = {
+  {S1_B1_PRAC, S1_B2_PRAC, S1_B3_PRAC}, {S2_B1_PRAC, S2_B2_PRAC, S2_B3_PRAC},
+  {S3_B1_PRAC, S3_B2_PRAC, S3_B3_PRAC}, {S4_B1_PRAC, S4_B2_PRAC, S4_B3_PRAC},
+  {S5_B1_PRAC, S5_B2_PRAC, S5_B3_PRAC}, {S6_B1_PRAC, S6_B2_PRAC, S6_B3_PRAC}};
+const uint8_t *const FU_MAIN[6][3] = {
+  {S1_B1_MAIN, S1_B2_MAIN, S1_B3_MAIN}, {S2_B1_MAIN, S2_B2_MAIN, S2_B3_MAIN},
+  {S3_B1_MAIN, S3_B2_MAIN, S3_B3_MAIN}, {S4_B1_MAIN, S4_B2_MAIN, S4_B3_MAIN},
+  {S5_B1_MAIN, S5_B2_MAIN, S5_B3_MAIN}, {S6_B1_MAIN, S6_B2_MAIN, S6_B3_MAIN}};
 
 const uint8_t PRACTICE = 6;
 const uint8_t MAIN_TRIALS = 24;
@@ -92,7 +107,7 @@ struct Trial {
 const uint16_t MAX_TRIALS = 240;
 Trial trials[MAX_TRIALS];
 uint16_t trialCount = 0;
-uint8_t participant = 0;      // 1~4, 0 = 아직 없음
+uint8_t participant = 0;      // 1~4 = P1~P4, 101~106 = S1~S6, 0 = 아직 없음
 
 enum State : uint8_t { IDLE, PLAY, REST, STIM, WAIT_BOX };
 State state = IDLE;
@@ -126,7 +141,13 @@ void motorPercent(int percent) {
 
 uint16_t intervalOf(uint8_t rule, uint8_t level) {  // 0 = 연속
   if (rule == I || level == 3) return 0;
+  if (rule >= COND_A) return COND_INTERVAL[rule - COND_A][level - 1];
   return level == 1 ? INTERVAL_FAR : INTERVAL_NEAR;
+}
+
+int dutyOf(uint8_t rule, uint8_t level) {  // 세기(%)
+  if (rule >= COND_A) return COND_DUTY[rule - COND_A][level - 1];
+  return rule == R ? dutyFixedR : dutyLevel[level - 1];
 }
 
 void drive(uint8_t rule, uint8_t level, uint32_t elapsed) {
@@ -136,7 +157,7 @@ void drive(uint8_t rule, uint8_t level, uint32_t elapsed) {
   }
   uint16_t interval = intervalOf(rule, level);
   bool on = interval == 0 || elapsed % interval < PULSE_MS;
-  motorPercent(on ? (rule == R ? dutyFixedR : dutyLevel[level - 1]) : 0);
+  motorPercent(on ? dutyOf(rule, level) : 0);
 }
 
 // ───── 버튼 ─────
@@ -181,9 +202,13 @@ void printTrialHeader(bool check) {
                     : "참가자,조건,구분,시행번호,정답단계,자극시작ms,버튼ms,응답");
 }
 
+void printPerson() {
+  Log.print(participant > FOLLOWUP ? 'S' : 'P');
+  Log.print(participant % FOLLOWUP);
+}
+
 void printTrial(const Trial &t) {
-  Log.print('P');
-  Log.print(participant);
+  printPerson();
   Log.print(',');
   Log.print(RULE_NAMES[t.rule]);
   Log.print(',');
@@ -228,6 +253,31 @@ void printSettings() {
   Log.print(PULSE_MS);
   Log.print(" ms, 100% = PWM ");
   Log.println(PWM_AT_100);
+}
+
+// 블록을 시작할 때: # 설정: 조건 B, 간격 750/300 ms, 세기 60/80/100%, 펄스 150 ms, 제한 4000 ms
+void printBlockSettings(uint8_t rule) {
+  Log.print("# 설정: 조건 ");
+  Log.print(RULE_NAMES[rule]);
+  Log.print(", 간격 ");
+  if (rule == I) {
+    Log.print("연속");
+  } else {
+    Log.print(intervalOf(rule, 1));
+    Log.print('/');
+    Log.print(intervalOf(rule, 2));
+    Log.print(" ms");
+  }
+  Log.print(", 세기 ");
+  for (uint8_t level = 1; level <= 3; level++) {
+    Log.print(dutyOf(rule, level));
+    Log.print(level < 3 ? "/" : "%");
+  }
+  Log.print(", 펄스 ");
+  Log.print(PULSE_MS);
+  Log.print(" ms, 제한 ");
+  Log.print(MAX_STIMULUS_MS);
+  Log.println(" ms");
 }
 
 void dump() {
@@ -358,6 +408,20 @@ void askForBox() {
                                                                 : "단계(약 0.4 m)에 놓고 UNMUTE");
 }
 
+// 추가 실험: 그 조건이 참가자의 몇 번째 블록인지 (0~2)
+uint8_t followupBlock(uint8_t person, uint8_t rule) {
+  const char *order = FU_ORDER[person - FOLLOWUP];
+  return strchr(order, RULE_NAMES[rule][0]) - order;
+}
+
+// 지금 블록의 idx번째 정답 단계 (0~5 연습, 6~29 본시행)
+uint8_t targetAt(uint8_t idx) {
+  if (participant < FOLLOWUP) return ORDERS[participant - 1][blockRule][idx] - '0';
+  uint8_t s = participant - FOLLOWUP - 1;
+  uint8_t b = followupBlock(participant, blockRule);
+  return idx < PRACTICE ? FU_PRAC[s][b][idx] : FU_MAIN[s][b][idx - PRACTICE];
+}
+
 void startStimulus() {
   cur = Trial();
   cur.rule = blockRule;
@@ -372,7 +436,7 @@ void startStimulus() {
   } else {
     cur.practice = trialIdx < PRACTICE;
     cur.no = cur.practice ? trialIdx + 1 : trialIdx - PRACTICE + 1;
-    cur.target = ORDERS[participant - 1][blockRule][trialIdx] - '0';
+    cur.target = targetAt(trialIdx);
   }
   resetButtons();
   state = STIM;
@@ -430,7 +494,7 @@ void tick() {
     } else if (now - cur.startMs >= MAX_STIMULUS_MS && pressBtn == 0) {
       finishTrial(0);
     } else if (now - cur.startMs >= MAX_STIMULUS_MS) {
-      motorPercent(0);  // 3초 직전에 누르기 시작한 버튼은 끝까지 확인한다
+      motorPercent(0);  // 제한 시간 직전에 누르기 시작한 버튼은 끝까지 확인한다
     } else if (checkBlock) {
       driveLive(blockRule);
     } else {
@@ -463,6 +527,16 @@ int parseRule(const char *s) {
   return -1;
 }
 
+int parseCond(const char *s) {  // 추가 실험 조건 A / B / C
+  if (s && s[0] >= 'A' && s[0] <= 'C' && s[1] == 0) return COND_A + (s[0] - 'A');
+  return -1;
+}
+
+int parseFollowup(const char *s) {  // S1~S6 → 101~106
+  if (s && s[0] == 'S' && s[1] >= '1' && s[1] <= '6' && s[2] == 0) return FOLLOWUP + (s[1] - '0');
+  return 0;
+}
+
 int parsePerson(const char *s) {
   if (s && s[0] == 'P' && s[1] >= '1' && s[1] <= '4' && s[2] == 0) return s[1] - '0';
   return 0;
@@ -479,15 +553,15 @@ void beginBlock(int person, int rule, bool check) {
   trialIdx = 0;
   // 숫자로 시작하는 줄이 하나도 없으면 예전 데이터받기.command가 파일을 지운다. 그래서 시각을 앞에 쓴다
   Log.print(millis());
-  Log.print(",BLOCK START,P");
-  Log.print(participant);
+  Log.print(",BLOCK START,");
+  printPerson();
   Log.print(',');
   Log.println(RULE_NAMES[rule]);
-  printSettings();
+  printBlockSettings(rule);
   printTrialHeader(check);
 }
 
-void badCommand() { Log.println("# 못 알아들음. 예: START P1 R / PLAY RI 2 / DUTY 60 80 100 / MODE LIVE / CHECK P1 R 1"); }
+void badCommand() { Log.println("# 못 알아들음. 예: START P1 R / START S2 C / PLAY RI 2 / DUTY 60 80 100 / MODE LIVE / CHECK P1 R 1"); }
 
 void runCommand(char *line) {
   for (char *p = line; *p; p++) *p = toupper(*p);
@@ -521,6 +595,10 @@ void runCommand(char *line) {
     live = false;
     beginBlock(parsePerson(a[1]), parseRule(a[2]), false);
     beginRest();
+  } else if (!strcmp(a[0], "START") && parseFollowup(a[1]) && parseCond(a[2]) >= 0) {
+    live = false;
+    beginBlock(parseFollowup(a[1]), parseCond(a[2]), false);
+    beginRest();
   } else if (!strcmp(a[0], "CHECK") && parsePerson(a[1]) && parseRule(a[2]) >= 0 && a[3] &&
              (!strcmp(a[3], "1") || !strcmp(a[3], "2"))) {
     if (!live) {
@@ -532,6 +610,7 @@ void runCommand(char *line) {
     askForBox();
   } else if (!strcmp(a[0], "PLAY") && n >= 2) {
     int rule = n >= 3 ? parseRule(a[1]) : liveRule;
+    if (rule < 0) rule = parseCond(a[1]);
     int level = atoi(a[n - 1]);
     if (rule < 0 || level < 1 || level > 3) return badCommand();
     playRule = rule;
