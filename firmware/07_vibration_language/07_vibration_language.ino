@@ -34,7 +34,7 @@
 #include <VL53L1X.h>
 
 // ===== 진동 언어 설정 =====
-const uint16_t PULSE_MS = 100;        // 펄스 길이
+const uint16_t PULSE_MS = 150;        // 펄스 길이. 12/27: 100에서 RI 1단계가 약해 늘림
 const uint16_t INTERVAL_FAR = 1000;   // 1단계 간격 (시작 → 다음 시작)
 const uint16_t INTERVAL_NEAR = 400;   // 2단계 간격 (3단계는 연속)
 int dutyFixedR = 80;                  // R의 고정 세기(%). I/RI의 2단계와 같게 둔다
