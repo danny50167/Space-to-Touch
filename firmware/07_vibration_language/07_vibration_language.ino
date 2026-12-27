@@ -11,8 +11,8 @@
  *   STOP              지금 하는 것을 그만두기
  *   DUMP              지금 참가자의 기록 전부 다시 보기 (Wi-Fi가 끊겼을 때)
  *   PLAY R 1          패턴 하나를 12초 동안 울리기 (예비 테스트. 버튼이나 STOP으로 멈춤)
- *   DUTY 40 70 100    I·RI의 1·2·3단계 세기(%) 바꾸기
- *   DUTYR 70          R의 고정 세기(%) 바꾸기
+ *   DUTY 60 80 100    I·RI의 1·2·3단계 세기(%) 바꾸기
+ *   DUTYR 80          R의 고정 세기(%) 바꾸기
  *   SET               지금 설정 보기
  *   MODE LIVE         센서를 켜고 가운데 거리를 1초에 5번 출력, 새 규칙으로 진동
  *   MODE EXP          센서를 쓰지 않는 실험 모드 (켰을 때 상태)
@@ -37,8 +37,8 @@
 const uint16_t PULSE_MS = 100;        // 펄스 길이
 const uint16_t INTERVAL_FAR = 1000;   // 1단계 간격 (시작 → 다음 시작)
 const uint16_t INTERVAL_NEAR = 400;   // 2단계 간격 (3단계는 연속)
-int dutyFixedR = 70;                  // R의 고정 세기(%)
-int dutyLevel[3] = {40, 70, 100};     // I/RI의 단계별 세기(%) ← 예비 테스트로 확정
+int dutyFixedR = 80;                  // R의 고정 세기(%). I/RI의 2단계와 같게 둔다
+int dutyLevel[3] = {60, 80, 100};     // I/RI의 단계별 세기(%). 12/27: 40/70/100에서 RI 1단계가 안 느껴져 올림
 const uint8_t PWM_AT_100 = 150;       // 세기 100%의 PWM 값. 더 올리지 않는다
 
 const uint16_t DIST_MM[3] = {2000, 1300, 700};  // 이보다 가까우면 1 / 2 / 3단계
@@ -487,7 +487,7 @@ void beginBlock(int person, int rule, bool check) {
   printTrialHeader(check);
 }
 
-void badCommand() { Log.println("# 못 알아들음. 예: START P1 R / PLAY RI 2 / DUTY 40 70 100 / MODE LIVE / CHECK P1 R 1"); }
+void badCommand() { Log.println("# 못 알아들음. 예: START P1 R / PLAY RI 2 / DUTY 60 80 100 / MODE LIVE / CHECK P1 R 1"); }
 
 void runCommand(char *line) {
   for (char *p = line; *p; p++) *p = toupper(*p);
