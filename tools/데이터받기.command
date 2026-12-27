@@ -46,13 +46,14 @@ while true; do
   nc -G 5 "$HOST" "$PORT" | tee -ai "$FILE"
 
   # 받은 결과 요약: 데이터 줄 수와 시간 간격이 가장 크게 빈 곳 (무선 끊김 확인)
-  read -r LINES GAP <<< "$(awk -F, '/^[0-9]/ { n++; if (p != "" && $1 - p > m) m = $1 - p; p = $1 }
+  read -r LINES GAP <<< "$(awk -F, '/^P[0-9]/ { n++ }
+                                     /^[0-9]/ && !/BLOCK START/ { n++; if (p != "" && $1 - p > m) m = $1 - p; p = $1 }
                                      END { print n + 0, m + 0 }' "$FILE")"
   echo
   if [ "$LINES" -eq 0 ]; then
     rm -f "$FILE"
     echo "→ 받은 데이터가 없어서 파일을 지웠다."
-    echo "  Wi-Fi가 SpaceToTouch인지, ESP32에 전원이 들어왔는지, 02·04·05 스케치인지 확인한다."
+    echo "  Wi-Fi가 SpaceToTouch인지, ESP32에 전원이 들어왔는지, 02·03·04·06·07 스케치인지 확인한다."
   else
     echo "→ 저장: $FILE"
     echo "  데이터 $LINES 줄, 가장 크게 빈 시간 간격 $GAP ms"
