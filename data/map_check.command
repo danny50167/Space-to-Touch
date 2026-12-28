@@ -98,7 +98,7 @@ done | tr -d '\r' | awk -F, '
       }
       need = ""
       for (bar = 50; bar <= 150; bar += 50)
-        if (!((cond, bar) in done) && (cond !~ /^single_/ || bar == 100)) need = need " " bar
+        if (!((cond, bar) in done) && (cond !~ /_(2|v)$/ || bar == 100)) need = need " " bar
       if (need != "") print "  아직 안 잰 줄(cm):" need
     }
   }'
