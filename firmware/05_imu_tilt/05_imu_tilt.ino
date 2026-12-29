@@ -115,10 +115,14 @@ void setup() {
   Log.begin(115200);
   Wire.begin();
 
-  Wire.beginTransmission(MPU_ADDR);
-  if (Wire.endTransmission() != 0) {
-    Log.println(F("# MPU-6050(0x68)을 찾을 수 없음. 배선과 AD0를 확인하세요."));
-    while (true) {}
+  while (true) {
+    Wire.beginTransmission(MPU_ADDR);
+    if (Wire.endTransmission() == 0) break;
+    Log.println(F("# MPU-6050(0x68)을 찾을 수 없음. 배선과 AD0를 확인하세요. 다시 찾는 중"));
+    for (uint8_t k = 0; k < 200; k++) {
+      Log.available();  // 새로 연결한 맥북을 받아들인다
+      delay(10);
+    }
   }
   writeReg(0x6B, 0x00);  // 절전 모드 해제
   writeReg(0x1A, 0x03);  // 내부 저역 통과 필터 약 44 Hz

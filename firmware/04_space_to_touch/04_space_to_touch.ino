@@ -22,14 +22,26 @@
  *   ERROR_VIBRATION을 true로 바꾸면 고장일 때 모터도 "드르륵 드르륵" 울린다.
  *     (착용하면 화면을 못 보므로, 조용한 것이 "장애물 없음"인지 "고장"인지 구별하려면 켠다)
  *
+ * 바닥 거르기 (12/29, MPU-6050)
+ *   고개를 많이 숙이면(약 35° 이상) 바닥이 2 m 안에 들어와 헛경보가 난다. 고개 각도로 바닥까지 거리를 예상해서,
+ *   그보다 가까운 것만 장애물로 본다. 바닥으로 보고 버린 값은 "필터" 칸에 -1로 나온다 ("원래" 칸에는 그대로).
+ *   장치를 쓰고 정면을 보며 z를 한 번 눌러야 켜진다 (ESP32는 전원을 꺼도 기억한다).
+ *   MPU-6050이 없거나 끊기면 거르지 않는다. 헛경보가 나더라도 진짜 장애물을 놓치지 않는 쪽을 고른 것이다.
+ *   한계: 바닥보다 먼 장애물과, 바닥 바로 앞의 낮은 물체도 같이 버려진다.
+ *   처음 달면 05로 숙일 때 각도가 +로 커지는지 먼저 확인한다 (반대면 05와 여기의 SIGN을 -1로).
+ *
  * 시리얼 명령
+ *   z: 지금 자세를 정면(0°)으로 정한다 / f: 바닥 거르기 끄기·켜기 (전후 비교용)
  *   d : CSV 출력 켜기/끄기 (처음에는 켜져 있다)
  *
  * 조정할 값은 아래 "설정" 부분에 모여 있다. 바꿀 때마다 이유를 일지에 남길 것.
  */
 
 #include <Wire.h>
-#include "wifi_log.h"  // ESP32: 무선 기록 (docs/esp32.md)
+#include "wifi_log.h"
+#if defined(ARDUINO_ARCH_ESP32)
+#include <Preferences.h>  // 0° 기준을 전원을 꺼도 기억한다
+#endif  // ESP32: 무선 기록 (docs/esp32.md)
 #include <VL53L1X.h>
 
 // ───────── 설정 ─────────
@@ -51,6 +63,17 @@ const bool ERROR_VIBRATION = false;    // 고장을 진동으로도 알릴지 (1
 const uint16_t ERROR_PERIOD_MS = 2000; // 고장 알림 주기
 const uint16_t RETRY_MS = 1000;        // 멈춘 센서를 다시 켜 보는 간격
 const uint16_t RESTART_MS = 80;        // 센서 하나를 다시 켜는 데 걸리는 시간의 여유값
+
+// 바닥 거르기 (05와 같은 값을 쓴다)
+const uint8_t MPU_ADDR = 0x68;
+const int8_t ACC_SIGN = 1;
+const int8_t GYRO_SIGN = 1;
+const uint16_t IMU_MS = 20;             // 50 Hz
+const float ALPHA = 0.98;               // 상보 필터. 출발점
+const float SENSOR_HEIGHT_MM = 1740;    // H: 바닥에서 센서까지 높이. 쓴 사람에 맞춰 줄자로 재서 고친다
+const float MOUNT_TILT_DEG = 12;        // θ: 센서 줄을 아래로 기울인 각도
+const float HALF_FOV_DEG = 13.5;        // 시야 반각
+const float FLOOR_MARGIN = 0.85;        // 예상 바닥 거리의 85%부터 바닥으로 본다 (높이·각도 오차의 여유). 출발점
 
 #if defined(ARDUINO_ARCH_ESP32)
 const uint8_t MOTOR_PINS[NUM_ZONES] = {25, 26, 27};
@@ -75,6 +98,143 @@ uint32_t lastRetry[NUM_ZONES];
 bool stalled[NUM_ZONES];            // 0.5초 넘게 새 값이 없는 센서
 bool logging = true;
 uint8_t fresh = 0;                  // 이번 줄을 쓴 뒤 새 값이 들어온 센서 (비트 표시)
+
+bool imuOk = false;
+bool zeroSet = false;               // z로 정면을 정한 적이 있는지
+bool floorFilter = true;
+float zeroPitch = 0;                // 정면을 볼 때의 각도
+float pitchRaw = 0;                 // 상보 필터 각도 (숙이면 +)
+uint32_t lastImu = 0;               // 마지막으로 각도를 읽은 시각
+bool isFloor[NUM_ZONES];            // 방금 값을 바닥으로 보고 버렸는지
+
+bool writeImu(uint8_t reg, uint8_t val) {
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(reg);
+  Wire.write(val);
+  return Wire.endTransmission() == 0;
+}
+
+int16_t read16() {
+  uint8_t hi = Wire.read();
+  uint8_t lo = Wire.read();
+  return (int16_t)((hi << 8) | lo);
+}
+
+// 가속도로 구한 각도(°)와 숙이는 회전 속도(°/s)를 읽는다. 계산은 05와 같다
+bool readImu(float &accPitch, float &rate) {
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(0x3B);
+  if (Wire.endTransmission(false) != 0) return false;
+  if (Wire.requestFrom(MPU_ADDR, (uint8_t)14) != 14) return false;
+  float x = read16(), y = read16(), z = read16();
+  read16();  // 온도
+  read16();  // 자이로 X
+  rate = GYRO_SIGN * read16() / 131.0;
+  read16();  // 자이로 Z
+  if (x == 0 && y == 0 && z == 0) return false;  // 전원이 끊겼다 들어와 절전 모드인 상태
+  accPitch = ACC_SIGN * atan2(-x, sqrt(y * y + z * z)) * 180.0 / PI;
+  return true;
+}
+
+bool startImu() {
+  // 절전 해제, 저역 통과 약 44 Hz, 자이로 ±250 °/s, 가속도 ±2 g
+  if (!writeImu(0x6B, 0x00) || !writeImu(0x1A, 0x03) || !writeImu(0x1B, 0x00) || !writeImu(0x1C, 0x00)) return false;
+  delay(30);
+  float rate;
+  if (!readImu(pitchRaw, rate)) return false;
+  lastImu = millis();
+  return true;
+}
+
+// 자이로 영점은 따로 잡지 않는다. 영점 어긋남은 거의 일정한 각도 차이가 되어 z로 같이 빠진다
+void updateImu(uint32_t now) {
+  static uint32_t lastTry = 0;
+  if (!imuOk) {
+    if (now - lastTry < 1000) return;
+    lastTry = now;
+    imuOk = startImu();
+    if (imuOk) Log.println(F("# MPU-6050 찾음"));
+    return;
+  }
+  if (now - lastImu < IMU_MS) return;
+  float accPitch, rate;
+  if (readImu(accPitch, rate)) {
+    float dt = (now - lastImu) / 1000.0;
+    pitchRaw = ALPHA * (pitchRaw + rate * dt) + (1 - ALPHA) * accPitch;
+    lastImu = now;
+  } else if (now - lastImu > 200) {
+    imuOk = false;
+    lastTry = now;
+    Log.println(F("# MPU-6050 끊김. 바닥을 거르지 않는다"));
+  }
+}
+
+// 시야 아래 끝이 바닥에 닿는 거리 (mm). 거르지 않을 때와 바닥을 보지 않을 때는 -1
+float floorDistance() {
+  if (!imuOk || !zeroSet || !floorFilter) return -1;
+  float beta = MOUNT_TILT_DEG + (pitchRaw - zeroPitch) + HALF_FOV_DEG;
+  if (beta <= 1) return -1;
+  if (beta > 90) beta = 90;  // 바로 아래를 볼 때가 가장 가깝다
+  return SENSOR_HEIGHT_MM / sin(beta * PI / 180.0);
+}
+
+void loadZero() {
+#if defined(ARDUINO_ARCH_ESP32)
+  Preferences p;
+  p.begin("stt", false);
+  zeroSet = p.isKey("zero");
+  if (zeroSet) zeroPitch = p.getFloat("zero", 0);
+  p.end();
+#endif
+}
+
+void setZero() {
+  if (!imuOk) {
+    Log.println(F("# MPU-6050을 찾을 수 없어 0°를 정하지 못함"));
+    return;
+  }
+  zeroPitch = pitchRaw;
+  zeroSet = true;
+#if defined(ARDUINO_ARCH_ESP32)
+  Preferences p;
+  p.begin("stt", false);
+  p.putFloat("zero", zeroPitch);
+  p.end();
+#endif
+  Log.println(F("# 지금 자세를 정면(0°)으로 정함"));
+}
+
+// 1초에 한 번 고개 각도와 예상 바닥 거리를 알린다
+void printTilt(uint32_t now) {
+  static uint32_t last = 0;
+  if (!logging || now - last < 1000) return;
+  last = now;
+  if (!imuOk) {
+    Log.println(F("# MPU-6050 없음. 바닥을 거르지 않는다"));
+    return;
+  }
+  if (!zeroSet) {
+    Log.println(F("# 정면을 보고 z를 누르면 바닥 거르기가 켜진다"));
+    return;
+  }
+  Log.print(F("# 고개 "));
+  Log.print(pitchRaw - zeroPitch, 1);
+  if (floorFilter) {
+    Log.print(F("°, 예상 바닥 "));
+    Log.print(floorDistance(), 0);
+    Log.print(F(" mm, 바닥으로 본 센서:"));
+    bool any = false;
+    for (uint8_t i = 0; i < NUM_ZONES; i++) {
+      if (!isFloor[i]) continue;
+      Log.print(' ');
+      Log.print(i);
+      any = true;
+    }
+    Log.println(any ? F("") : F(" 없음"));
+  } else {
+    Log.println(F("°, 바닥 거르기 꺼짐"));
+  }
+}
 
 bool selectChannel(uint8_t ch) {
   Wire.beginTransmission(MUX_ADDR);
@@ -130,6 +290,9 @@ void readSensors(uint32_t now) {
 
     raw[i] = mm;
     fresh |= 1 << i;
+    float floorMm = floorDistance();
+    isFloor[i] = mm != NO_TARGET && floorMm > 0 && mm >= floorMm * FLOOR_MARGIN;
+    if (isFloor[i]) mm = NO_TARGET;
     history[i][historyIdx[i]] = mm;
     historyIdx[i] = (historyIdx[i] + 1) % 3;
     filtered[i] = median3(history[i][0], history[i][1], history[i][2]);
@@ -147,6 +310,7 @@ void clearZone(uint8_t i) {
   for (uint8_t k = 0; k < 3; k++) history[i][k] = NO_TARGET;
   raw[i] = NO_TARGET;
   filtered[i] = NO_TARGET;
+  isFloor[i] = false;
   level[i] = 0;
 }
 
@@ -301,20 +465,32 @@ void setup() {
   Wire.begin();
 
   waitForSensors();
+  loadZero();
+  imuOk = startImu();
   startupSequence();
   uint32_t now = millis();
   for (uint8_t i = 0; i < NUM_ZONES; i++) lastUpdate[i] = now;
 }
 
 void loop() {
-  if (Log.available() && Log.read() == 'd') {
-    logging = !logging;
-    Log.println(logging ? F("# CSV 출력 켬") : F("# CSV 출력 끔"));
+  if (Log.available()) {
+    char c = Log.read();
+    if (c == 'd') {
+      logging = !logging;
+      Log.println(logging ? F("# CSV 출력 켬") : F("# CSV 출력 끔"));
+    } else if (c == 'z') {
+      setZero();
+    } else if (c == 'f') {
+      floorFilter = !floorFilter;
+      Log.println(floorFilter ? F("# 바닥 거르기 켬") : F("# 바닥 거르기 끔"));
+    }
   }
 
   uint32_t now = millis();
+  updateImu(now);
   readSensors(now);
   checkStalled(now);
   driveMotors(millis());
   printLog(now);
+  printTilt(now);
 }
